@@ -299,7 +299,7 @@
 
         <section id="equipmentTab" class="game-tab-panel" role="tabpanel" aria-labelledby="gameTabEquipment" data-game-panel="equipment" hidden>
           <div class="tab-page equipment-tab-page">
-            <div class="section-heading tab-section-heading"><span>EQUIPMENT</span><small id="weaponCount">1 WEAPON</small></div>
+            <div class="section-heading tab-section-heading"><span>EQUIPMENT</span><small id="equipmentCount">1 WEAPON · 1 ARMOR</small></div>
             <section class="equipped-weapon-card" aria-label="Currently equipped weapon">
               <span class="equipment-label">EQUIPPED WEAPON</span>
               <div id="equippedWeapon"></div>
@@ -307,6 +307,14 @@
             <section class="weapon-collection" aria-label="Weapon collection">
               <h2>WEAPON COLLECTION</h2>
               <div id="weaponInventory" class="weapon-list"></div>
+            </section>
+            <section class="equipped-armor-card" aria-label="Currently equipped armor">
+              <span class="equipment-label">EQUIPPED ARMOR</span>
+              <div id="equippedArmor"></div>
+            </section>
+            <section class="armor-collection" aria-label="Armor collection">
+              <h2>ARMOR COLLECTION</h2>
+              <div id="armorInventory" class="weapon-list"></div>
             </section>
           </div>
         </section>
@@ -328,6 +336,7 @@
         <h2 id="campaignVictoryTitle">THE FINAL BOSS HAS FALLEN</h2>
         <p>You conquered all twenty regions and ended the shadow curse.</p>
         <div class="victory-reward">CAMPAIGN REWARD <b>+5 MOON GEMS</b></div>
+        <button id="continueEndlessButton" type="button">CONTINUE IN ENDLESS MODE</button>
         <button id="dismissVictory" type="button">RETURN TO THE VALLEY</button>
       </section>
     </div>

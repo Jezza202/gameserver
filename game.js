@@ -28,7 +28,7 @@ function createInitialState() {
     maxMana: 15, mana: 15,
     coins: 12, gems: 2, potions: 3, maxPotions: 3,
     kills: 0, stage: 1, stageKills: 0, stageReady: false, autoStage: true,
-    bossReady: false, campaignComplete: false,
+    bossReady: false, campaignComplete: false, endlessMode: false,
     day: 1,
     skillPoints: 0,
     upgrades: Object.fromEntries(coinUpgradeDefinitions.map(({ id }) => [id, 0])),
@@ -37,12 +37,17 @@ function createInitialState() {
       heartroot: false, stoneSkin: false, secondWind: false, oakblood: false, rejuvenation: false,
       wellspring: false, moonfire: false, starfire: false, arcaneFlow: false, lunarMastery: false,
       pathfinder: false, predatorMark: false, trailblazer: false, fieldMedic: false, keenSenses: false,
-      coinAffinity: false, luckyFind: false, merchantFavor: false, potionScavenger: false, bossBane: false
+      coinAffinity: false, luckyFind: false, merchantFavor: false, potionScavenger: false, bossBane: false,
+      ironhide: false, fortitude: false, fieldDressing: false, thickSkin: false, unbreakable: false
     },
     weapons: [
       { id: "starter-iron-sword", name: "Iron Sword", icon: "⚔", rarity: "common", damage: 2, stage: 1, perks: [] }
     ],
     equippedWeaponId: "starter-iron-sword",
+    armors: [
+      { id: "starter-travelers-coat", name: "Wayfarer's Coat", icon: "◈", rarity: "common", defense: 1, stage: 1 }
+    ],
+    equippedArmorId: "starter-travelers-coat",
     defending: false,
     battle: null,
     questDone: false,
@@ -121,6 +126,18 @@ const skillBranches = [
       { id: "merchantFavor", name: "Merchant Favor", detail: "Coin upgrades cost 12% less.", requires: "luckyFind" },
       { id: "potionScavenger", name: "Potion Scavenger", detail: "Gain a chance to find a potion after normal victories.", requires: "merchantFavor" },
       { id: "bossBane", name: "Boss Bane", detail: "Deal 20% more damage to bosses.", requires: "potionScavenger" }
+    ]
+  },
+  {
+    name: "GUARDIAN",
+    color: "#8bb8a4",
+    description: "Withstand the dark and recover between battles.",
+    skills: [
+      { id: "ironhide", name: "Ironhide", detail: "Take 1 less damage from each enemy hit." },
+      { id: "fortitude", name: "Fortitude", detail: "+15 maximum health and restore 15 health.", requires: "ironhide" },
+      { id: "fieldDressing", name: "Field Dressing", detail: "Restore 5 health after each victory.", requires: "fortitude" },
+      { id: "thickSkin", name: "Thick Skin", detail: "Take 1 less damage from each enemy hit.", requires: "fieldDressing" },
+      { id: "unbreakable", name: "Unbreakable", detail: "+20 maximum health and restore 20 health.", requires: "thickSkin" }
     ]
   }
 ];
@@ -429,6 +446,16 @@ const weaponLootPool = [
   { name: "Astral Reaver", icon: "☄", weight: 1 }
 ];
 
+const armorLootPool = [
+  { name: "Trailworn Mantle", icon: "♧", weight: 5 },
+  { name: "Cinderplate Vest", icon: "🔥", weight: 4 },
+  { name: "Rimeguard Mail", icon: "❄", weight: 3 },
+  { name: "Stormwoven Cloak", icon: "ϟ", weight: 3 },
+  { name: "Moonstone Hauberk", icon: "✧", weight: 2 },
+  { name: "Briarheart Carapace", icon: "❋", weight: 2 },
+  { name: "Eclipse Aegis", icon: "☼", weight: 1 }
+];
+
 const weaponPerks = [
   { id: "sharpened", name: "Sharpened", detail: "+2 basic attack damage.", attackBonus: 2 },
   { id: "keen", name: "Keen", detail: "+5% critical chance.", criticalChance: .05 },
@@ -640,7 +667,10 @@ function getCurrentStage() {
 }
 
 function getStageDefinition() {
-  return campaignStages[state.stage - 1] || campaignStages[campaignStages.length - 1];
+  const stageIndex = state.endlessMode
+    ? (state.stage - 1) % campaignStages.length
+    : Math.min(state.stage, campaignStages.length) - 1;
+  return campaignStages[stageIndex];
 }
 
 function drawStageEnvironment(region, time) {
@@ -1220,9 +1250,9 @@ function encounter(enemy) {
   enemyCanvas.setAttribute("aria-label", `${enemy.type} enemy model`);
   enemy.stage = getCurrentStage();
   document.getElementById("enemyKind").textContent =
-    `${enemy.isBoss ? "FINAL BOSS" : "STAGE ENCOUNTER"} · STAGE ${enemy.stage}`;
+    `${enemy.isBoss ? (state.endlessMode ? "ENDLESS BOSS" : "FINAL BOSS") : "STAGE ENCOUNTER"} · STAGE ${enemy.stage}`;
   enemy.maxHealth = enemy.isBoss
-    ? 135 + state.level * 5
+    ? 135 + state.level * 5 + Math.max(0, enemy.stage - campaignStages.length) * 12
     : 20 + state.level * 4 + (enemy.stage - 1) * 12;
   enemy.health = enemy.maxHealth;
   updateEnemyHealth();
@@ -1256,7 +1286,9 @@ function enemyTurn() {
   const enemy = state.battle;
   const raw = Math.max(1, 5 + state.level * 2 + (enemy.stage - 1) * 3 +
     Math.floor(Math.random() * 4) - (state.skills.stoneSkin ? 2 : 0) -
-    (state.skills.ironWill ? 3 : 0) - state.upgrades.armor);
+    (state.skills.ironWill ? 3 : 0) - (state.skills.ironhide ? 1 : 0) -
+    (state.skills.thickSkin ? 1 : 0) - (getEquippedArmor()?.defense ?? 0) -
+    state.upgrades.armor);
   const damage = state.defending ? Math.ceil(raw / 2) : raw;
   state.health = Math.max(0, state.health - damage);
   state.defending = false;
@@ -1377,7 +1409,8 @@ function toggleIdleMode() {
 }
 
 function advanceStage() {
-  if (!state.stageReady || state.stage >= campaignStages.length || state.campaignComplete) return;
+  if (!state.stageReady || (!state.endlessMode && state.stage >= campaignStages.length) ||
+      state.campaignComplete) return;
   state.stage++;
   state.stageKills = 0;
   state.stageReady = false;
@@ -1388,7 +1421,7 @@ function advanceStage() {
 }
 
 function toggleAutoStage() {
-  if (state.stage >= campaignStages.length || state.campaignComplete) return;
+  if ((!state.endlessMode && state.stage >= campaignStages.length) || state.campaignComplete) return;
   state.autoStage = !state.autoStage;
   addLog(`Automatic stage advancement ${state.autoStage ? "enabled" : "disabled"}.`);
   if (state.autoStage && state.stageReady) {
@@ -1403,6 +1436,10 @@ function getEquippedWeapon() {
   return state.weapons.find(weapon => weapon.id === state.equippedWeaponId) ?? null;
 }
 
+function getEquippedArmor() {
+  return state.armors.find(armor => armor.id === state.equippedArmorId) ?? null;
+}
+
 function getWeaponPerkValue(perkKey) {
   return (getEquippedWeapon()?.perks ?? []).reduce((total, perk) => total + (perk[perkKey] ?? 0), 0);
 }
@@ -1411,6 +1448,11 @@ function addItemToInventory(item, source) {
   if (item.type === "weapon") {
     state.weapons.push(item);
     addLog(`${source}: ${item.name} (${item.rarity}) added to your weapon collection.`);
+    return true;
+  }
+  if (item.type === "armor") {
+    state.armors.push(item);
+    addLog(`${source}: ${item.name} (${item.rarity}) added to your armor collection.`);
     return true;
   }
 
@@ -1437,7 +1479,10 @@ function rollLoot(stage) {
     (state.skills.luckyFind ? .15 : 0));
   if (Math.random() >= dropChance) return null;
   if (Math.random() < .2) return rollWeaponLoot(stage);
-  const pool = lootPools[Math.max(0, Math.min(lootPools.length - 1, stage - 1))];
+  if (Math.random() < .2) return rollArmorLoot(stage);
+  const poolIndex = state.endlessMode ? (stage - 1) % lootPools.length :
+    Math.max(0, Math.min(lootPools.length - 1, stage - 1));
+  const pool = lootPools[poolIndex];
   const totalWeight = pool.reduce((total, item) => total + item.weight, 0);
   let roll = Math.random() * totalWeight;
   for (const item of pool) {
@@ -1480,8 +1525,35 @@ function rollWeaponLoot(stage) {
   };
 }
 
+function rollArmorLoot(stage) {
+  const totalWeight = armorLootPool.reduce((total, armor) => total + armor.weight, 0);
+  let roll = Math.random() * totalWeight;
+  let baseArmor = armorLootPool[armorLootPool.length - 1];
+  for (const armor of armorLootPool) {
+    roll -= armor.weight;
+    if (roll < 0) {
+      baseArmor = armor;
+      break;
+    }
+  }
+
+  const rarity = stage >= 12 ? "epic" : stage >= 5 ? "rare" : "common";
+  const rarityBonus = rarity === "epic" ? 2 : rarity === "rare" ? 1 : 0;
+  return {
+    type: "armor",
+    id: `armor-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    name: baseArmor.name,
+    icon: baseArmor.icon,
+    rarity,
+    defense: 1 + Math.floor((stage - 1) / 4) + rarityBonus,
+    stage
+  };
+}
+
 function awardLoot(stage, isBoss) {
-  const item = isBoss ? bossLoot[stage - 1] : rollLoot(stage);
+  const bossRewardIndex = state.endlessMode ? (stage - 1) % bossLoot.length :
+    Math.max(0, Math.min(bossLoot.length - 1, stage - 1));
+  const item = isBoss ? bossLoot[bossRewardIndex] : rollLoot(stage);
   if (item) {
     const source = isBoss ? "Boss reward" : "Loot";
     if (addItemToInventory(item, source)) showToast(`${source}: ${item.name}`);
@@ -1490,6 +1562,9 @@ function awardLoot(stage, isBoss) {
     const weapon = rollWeaponLoot(stage);
     addItemToInventory(weapon, "Boss weapon reward");
     showToast(`Boss weapon: ${weapon.name}`);
+    const armor = rollArmorLoot(stage);
+    addItemToInventory(armor, "Boss armor reward");
+    showToast(`Boss armor: ${armor.name}`);
   }
 }
 
@@ -1503,8 +1578,10 @@ function endBattle(won, message) {
     let bossUnlocked = false;
     enemy.active = false;
     const clearsStage = !isBoss && !state.stageReady && state.stageKills + 1 >= 10;
-    const changesRegion = clearsStage &&
-      ((state.stage < campaignStages.length && state.autoStage) || state.stage === campaignStages.length);
+    const opensBoss = state.endlessMode ? state.stage % 5 === 0 :
+      state.stage === campaignStages.length;
+    const changesRegion = clearsStage && (opensBoss || (state.autoStage &&
+      (state.endlessMode || state.stage < campaignStages.length)));
     if (!isBoss && !changesRegion) {
       const respawnDelay = getEnemyRespawnDelay();
       enemy.respawnAt = Date.now() + respawnDelay;
@@ -1515,7 +1592,8 @@ function endBattle(won, message) {
 
     state.kills++;
     const victoryHealing = (state.skills.secondWind ? 5 : 0) +
-      (state.skills.rejuvenation ? 10 : 0) + getWeaponPerkValue("healOnVictory");
+      (state.skills.rejuvenation ? 10 : 0) + (state.skills.fieldDressing ? 5 : 0) +
+      getWeaponPerkValue("healOnVictory");
     if (victoryHealing) {
       const restored = Math.min(victoryHealing, state.maxHealth - state.health);
       if (restored > 0) {
@@ -1540,7 +1618,14 @@ function endBattle(won, message) {
     awardLoot(enemyStage, isBoss);
     showToast(`Victory! +${xp} XP`);
 
-    if (isBoss) {
+    if (isBoss && state.endlessMode) {
+      state.bossReady = false;
+      state.stage++;
+      state.stageKills = 0;
+      stageAdvanced = true;
+      configureStageEnemies();
+      addLog("The endless champion falls. The hunt continues.");
+    } else if (isBoss) {
       state.campaignComplete = true;
       state.bossReady = false;
       state.gems += 5;
@@ -1554,12 +1639,15 @@ function endBattle(won, message) {
     } else if (!state.stageReady) {
       state.stageKills++;
       if (state.stageKills >= 10) {
-        if (state.stage === campaignStages.length) {
+        const endlessBossStage = state.endlessMode && state.stage % 5 === 0;
+        if ((!state.endlessMode && state.stage === campaignStages.length) || endlessBossStage) {
           state.stageKills = 10;
           state.bossReady = true;
           bossUnlocked = true;
           spawnFinalBoss();
-          addLog(`${getStageDefinition().boss} has emerged in the citadel.`);
+          addLog(state.endlessMode
+            ? `${getStageDefinition().boss} has emerged to challenge you.`
+            : `${getStageDefinition().boss} has emerged in the citadel.`);
         } else if (state.autoStage) {
           state.stage++;
           state.stageKills = 0;
@@ -1613,7 +1701,7 @@ function endBattle(won, message) {
       `${getStageDefinition().boss.toUpperCase()} HAS FALLEN`;
     document.querySelector(".campaign-victory-card > p").textContent =
       `You conquered all ${campaignStages.length} regions and ended the shadow curse.`;
-    document.getElementById("dismissVictory").focus();
+    document.getElementById("continueEndlessButton").focus();
   }
 }
 
@@ -1644,15 +1732,18 @@ function updateUI() {
     `${state.potions}/${state.maxPotions} remaining`;
   document.getElementById("dayLabel").textContent = `DAY ${state.day}`;
   document.getElementById("locationName").textContent = region.name.toUpperCase();
-  document.getElementById("zoneDanger").textContent = `STAGE ${state.stage}/${campaignStages.length}`;
+  document.getElementById("zoneDanger").textContent = state.endlessMode
+    ? `ENDLESS · STAGE ${state.stage}` : `STAGE ${state.stage}/${campaignStages.length}`;
   const autoStageButton = document.getElementById("autoStageButton");
   autoStageButton.textContent = `AUTO ${state.autoStage ? "ON" : "OFF"}`;
   autoStageButton.setAttribute("aria-pressed", String(state.autoStage));
-  autoStageButton.hidden = state.stage >= campaignStages.length || state.campaignComplete;
-  document.getElementById("nextStageButton").hidden = !state.stageReady || state.campaignComplete;
+  autoStageButton.hidden = (!state.endlessMode && state.stage >= campaignStages.length) || state.campaignComplete;
+  document.getElementById("nextStageButton").hidden = !state.stageReady || state.campaignComplete ||
+    (!state.endlessMode && state.stage >= campaignStages.length);
   const stageCard = document.getElementById("stageCard");
   stageCard.style.setProperty("--stage-accent", region.colors.accent);
-  document.getElementById("stageNumber").textContent = `STAGE ${state.stage} OF ${campaignStages.length}`;
+  document.getElementById("stageNumber").textContent = state.endlessMode
+    ? `ENDLESS STAGE ${state.stage}` : `STAGE ${state.stage} OF ${campaignStages.length}`;
   document.getElementById("stageName").textContent = region.name;
   document.getElementById("stageEmblem").textContent = region.emblem;
   document.getElementById("stageDescription").textContent = region.description;
@@ -1663,9 +1754,12 @@ function updateUI() {
       state.bossReady ? region.boss : region.enemies.join(" · ");
   document.getElementById("stageObjective").textContent =
     state.campaignComplete ? "CAMPAIGN COMPLETE" :
-      state.bossReady ? "DEFEAT THE FINAL BOSS" :
+      state.bossReady ? (state.endlessMode ? "DEFEAT THE ENDLESS BOSS" : "DEFEAT THE FINAL BOSS") :
         state.stageReady ? "REGION CLEARED — ADVANCE" :
-          state.stage === campaignStages.length ? "DEFEAT 10 FOES TO REVEAL THE FINAL BOSS" : "DEFEAT 10 FOES";
+          !state.endlessMode && state.stage === campaignStages.length
+            ? "DEFEAT 10 FOES TO REVEAL THE FINAL BOSS"
+            : state.endlessMode && state.stage % 5 === 0
+              ? "DEFEAT 10 FOES TO REVEAL THE ENDLESS BOSS" : "DEFEAT 10 FOES";
   document.getElementById("stageKillText").textContent =
     state.campaignComplete ? "COMPLETE" : state.bossReady ? "BOSS" : `${state.stageKills} / 10`;
   document.getElementById("stageKillBar").style.width =
@@ -1679,8 +1773,8 @@ function updateUI() {
     `+${questReward.xp} XP · +${questReward.coins} coins · +${questReward.gems} Moon Gem · ${questReward.item.name}`;
   document.getElementById("questRewardStatus").textContent = state.questDone ? "CLAIMED" : "READY";
   document.getElementById("inventoryCount").textContent = `${state.inventory.length}/12`;
-  document.getElementById("weaponCount").textContent =
-    `${state.weapons.length} ${state.weapons.length === 1 ? "WEAPON" : "WEAPONS"}`;
+  document.getElementById("equipmentCount").textContent =
+    `${state.weapons.length} ${state.weapons.length === 1 ? "WEAPON" : "WEAPONS"} · ${state.armors.length} ARMOR`;
   updateCombatButtons();
   if (state.questDone) {
     document.getElementById("questTitle").textContent = "Whispers Silenced";
@@ -1760,6 +1854,12 @@ function learnSkill(skillId) {
     state.maxHealth += 10;
     state.health = Math.min(state.maxHealth, state.health + 10);
   } else if (skillId === "oakblood") {
+    state.maxHealth += 20;
+    state.health = Math.min(state.maxHealth, state.health + 20);
+  } else if (skillId === "fortitude") {
+    state.maxHealth += 15;
+    state.health = Math.min(state.maxHealth, state.health + 15);
+  } else if (skillId === "unbreakable") {
     state.maxHealth += 20;
     state.health = Math.min(state.maxHealth, state.health + 20);
   } else if (skillId === "wellspring") {
@@ -1848,17 +1948,62 @@ function renderWeaponDetails(weapon, equipped) {
   return details;
 }
 
+function renderArmorDetails(armor, equipped) {
+  const details = document.createElement("article");
+  details.className = "armor-card";
+  details.dataset.rarity = armor.rarity;
+
+  const icon = document.createElement("span");
+  icon.className = "weapon-icon";
+  icon.textContent = armor.icon;
+
+  const description = document.createElement("div");
+  description.className = "weapon-description";
+  const name = document.createElement("strong");
+  name.textContent = armor.name;
+  const stats = document.createElement("small");
+  stats.textContent = `${armor.rarity.toUpperCase()} · ${armor.defense} DAMAGE REDUCTION · STAGE ${armor.stage}`;
+  description.append(name, stats);
+  details.append(icon, description);
+
+  if (equipped) {
+    const status = document.createElement("span");
+    status.className = "equipped-status";
+    status.textContent = "EQUIPPED";
+    details.appendChild(status);
+  } else {
+    const button = document.createElement("button");
+    button.className = "equip-weapon-button";
+    button.type = "button";
+    button.dataset.equipArmor = armor.id;
+    button.textContent = "EQUIP";
+    details.appendChild(button);
+  }
+  return details;
+}
+
 function renderEquipment() {
   const equipped = getEquippedWeapon();
+  const equippedArmor = getEquippedArmor();
   const equippedContainer = document.getElementById("equippedWeapon");
   const collection = document.getElementById("weaponInventory");
+  const equippedArmorContainer = document.getElementById("equippedArmor");
+  const armorCollection = document.getElementById("armorInventory");
   equippedContainer.replaceChildren();
   collection.replaceChildren();
+  equippedArmorContainer.replaceChildren();
+  armorCollection.replaceChildren();
 
   if (equipped) equippedContainer.appendChild(renderWeaponDetails(equipped, true));
+  if (equippedArmor) equippedArmorContainer.appendChild(renderArmorDetails(equippedArmor, true));
   for (const weapon of state.weapons) {
     if (weapon.id !== state.equippedWeaponId) {
       collection.appendChild(renderWeaponDetails(weapon, false));
+    }
+  }
+  for (const armor of state.armors) {
+    if (armor.id !== state.equippedArmorId) {
+      armorCollection.appendChild(renderArmorDetails(armor, false));
     }
   }
   if (!collection.childElementCount) {
@@ -1866,6 +2011,12 @@ function renderEquipment() {
     empty.className = "empty-weapon-message";
     empty.textContent = "No other weapons yet. Keep exploring to find more.";
     collection.appendChild(empty);
+  }
+  if (!armorCollection.childElementCount) {
+    const empty = document.createElement("p");
+    empty.className = "empty-weapon-message";
+    empty.textContent = "No other armor yet. Keep exploring to find more.";
+    armorCollection.appendChild(empty);
   }
 }
 
@@ -1876,6 +2027,16 @@ function equipWeapon(weaponId) {
   state.equippedWeaponId = weaponId;
   addLog(`${weapon.name} equipped.`);
   showToast(`${weapon.name} equipped`);
+  updateUI();
+}
+
+function equipArmor(armorId) {
+  if (!state.armors.some(armor => armor.id === armorId) ||
+      state.equippedArmorId === armorId) return;
+  const armor = state.armors.find(item => item.id === armorId);
+  state.equippedArmorId = armorId;
+  addLog(`${armor.name} equipped.`);
+  showToast(`${armor.name} equipped`);
   updateUI();
 }
 
@@ -1995,6 +2156,33 @@ function continueGame() {
   gameShell.hidden = false;
   lastTime = 0;
   updateUI();
+  if (state.campaignComplete) {
+    document.getElementById("campaignVictoryModal").hidden = false;
+    document.getElementById("continueEndlessButton").focus();
+  }
+}
+
+function continueInEndlessMode() {
+  if (!state.campaignComplete) return;
+  state.endlessMode = true;
+  state.campaignComplete = false;
+  state.stage = campaignStages.length + 1;
+  state.stageKills = 0;
+  state.stageReady = false;
+  state.bossReady = false;
+  state.health = state.maxHealth;
+  state.mana = state.maxMana;
+  idleMode = false;
+  lastTime = 0;
+  configureStageEnemies();
+  switchGameTab("world");
+  homeScreen.hidden = true;
+  characterCreationScreen.hidden = true;
+  gameShell.hidden = false;
+  document.getElementById("campaignVictoryModal").hidden = true;
+  addLog("Endless mode begins. Stages and enemies will grow stronger without limit.");
+  updateUI();
+  showToast("Endless mode begins");
 }
 
 function returnToHome() {
@@ -2122,8 +2310,23 @@ function normalizeSavedWeapon(weapon) {
     icon: typeof weapon.icon === "string" ? weapon.icon.slice(0, 8) : "⚔",
     rarity,
     damage: Number.isFinite(weapon.damage) ? Math.max(0, Math.min(100, weapon.damage)) : 0,
-    stage: Number.isInteger(weapon.stage) ? Math.max(1, Math.min(campaignStages.length, weapon.stage)) : 1,
+    stage: Number.isInteger(weapon.stage) ? Math.max(1, Math.min(Number.MAX_SAFE_INTEGER, weapon.stage)) : 1,
     perks
+  };
+}
+
+function normalizeSavedArmor(armor) {
+  if (!armor || typeof armor !== "object" || typeof armor.id !== "string" ||
+      typeof armor.name !== "string") return null;
+  const rarity = ["common", "rare", "epic"].includes(armor.rarity) ? armor.rarity : "common";
+  return {
+    type: "armor",
+    id: armor.id.slice(0, 100),
+    name: armor.name.slice(0, 60),
+    icon: typeof armor.icon === "string" ? armor.icon.slice(0, 8) : "◈",
+    rarity,
+    defense: Number.isFinite(armor.defense) ? Math.max(0, Math.min(100, armor.defense)) : 0,
+    stage: Number.isInteger(armor.stage) ? Math.max(1, Math.min(Number.MAX_SAFE_INTEGER, armor.stage)) : 1
   };
 }
 
@@ -2148,6 +2351,7 @@ function loadGame() {
     saved.heroName.trim().slice(0, 18) : "Wayfarer";
   state.heroClass = characterClasses.some(item => item.id === saved.heroClass) ? saved.heroClass : "wayfarer";
   state.characterCreated = saved.characterCreated ?? true;
+  state.endlessMode = Boolean(saved.endlessMode);
   state.battle = null;
   state.defending = false;
   state.maxPotions = Number.isInteger(saved.maxPotions) ?
@@ -2177,6 +2381,19 @@ function loadGame() {
   if (!state.weapons.length) state.weapons = createInitialState().weapons;
   state.equippedWeaponId = state.weapons.some(weapon => weapon.id === saved.equippedWeaponId) ?
     saved.equippedWeaponId : state.weapons[0].id;
+  if (Array.isArray(saved.armors)) {
+    const seenArmorIds = new Set();
+    state.armors = saved.armors.map(normalizeSavedArmor).filter(armor => {
+      if (!armor || seenArmorIds.has(armor.id)) return false;
+      seenArmorIds.add(armor.id);
+      return true;
+    });
+  } else {
+    state.armors = createInitialState().armors;
+  }
+  if (!state.armors.length) state.armors = createInitialState().armors;
+  state.equippedArmorId = state.armors.some(armor => armor.id === saved.equippedArmorId) ?
+    saved.equippedArmorId : state.armors[0].id;
   state.autoStage = saved.autoStage ?? true;
   const isLegacyCampaign = (saved.campaignVersion ?? 1) < 2;
   const passedOldFinale = isLegacyCampaign &&
@@ -2189,16 +2406,22 @@ function loadGame() {
     state.bossReady = false;
     state.stageReady = false;
   } else if (!Number.isInteger(saved.stage) || !Number.isInteger(saved.stageKills)) {
-    state.stage = Math.min(campaignStages.length, Math.floor(state.kills / 10) + 1);
+    state.stage = Math.max(1, Math.floor(state.kills / 10) + 1);
+    if (!state.endlessMode) state.stage = Math.min(campaignStages.length, state.stage);
     state.stageKills = Math.min(10, state.kills - (state.stage - 1) * 10);
-    state.bossReady = state.stage === campaignStages.length && state.stageKills >= 10;
-    state.stageReady = state.stage < campaignStages.length && state.stageKills >= 10 && !state.autoStage;
+    state.bossReady = state.endlessMode
+      ? state.stage % 5 === 0 && state.stageKills >= 10
+      : state.stage === campaignStages.length && state.stageKills >= 10;
+    state.stageReady = (state.endlessMode || state.stage < campaignStages.length) &&
+      state.stageKills >= 10 && !state.autoStage;
   } else {
-    state.stage = Math.max(1, Math.min(campaignStages.length, saved.stage));
+    state.stage = Math.max(1, Math.min(state.endlessMode ? Number.MAX_SAFE_INTEGER : campaignStages.length, saved.stage));
     state.stageKills = Math.min(10, Math.max(0, saved.stageKills));
-    state.bossReady = Boolean(saved.bossReady) || saved.stage > campaignStages.length ||
-      (state.stage === campaignStages.length && state.stageKills >= 10);
-    state.stageReady = Boolean(saved.stageReady) && state.stage < campaignStages.length && !state.bossReady;
+    state.bossReady = Boolean(saved.bossReady) || (!state.endlessMode && saved.stage > campaignStages.length) ||
+      (state.endlessMode ? state.stage % 5 === 0 : state.stage === campaignStages.length) &&
+      state.stageKills >= 10;
+    state.stageReady = Boolean(saved.stageReady) && (state.endlessMode || state.stage < campaignStages.length) &&
+      !state.bossReady;
   }
   if (state.campaignComplete) {
     state.stage = campaignStages.length;
@@ -2290,6 +2513,10 @@ document.getElementById("weaponInventory").addEventListener("click", event => {
   const button = event.target instanceof Element ? event.target.closest("[data-equip-weapon]") : null;
   if (button) equipWeapon(button.dataset.equipWeapon);
 });
+document.getElementById("armorInventory").addEventListener("click", event => {
+  const button = event.target instanceof Element ? event.target.closest("[data-equip-armor]") : null;
+  if (button) equipArmor(button.dataset.equipArmor);
+});
 document.getElementById("newAdventureButton").addEventListener("click", openCharacterCreation);
 document.getElementById("continueButton").addEventListener("click", continueGame);
 document.getElementById("backToHomeButton").addEventListener("click", () => {
@@ -2317,6 +2544,7 @@ document.getElementById("nextStageButton").addEventListener("click", advanceStag
 document.getElementById("dismissVictory").addEventListener("click", () => {
   document.getElementById("campaignVictoryModal").hidden = true;
 });
+document.getElementById("continueEndlessButton").addEventListener("click", continueInEndlessMode);
 document.getElementById("skillTreeButton").addEventListener("click", openSkillTree);
 document.getElementById("closeSkillTree").addEventListener("click", closeSkillTree);
 document.querySelectorAll("[data-game-tab]").forEach(button => {
