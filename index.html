@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Moonlight Valley</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <section id="homeScreen" class="menu-screen home-screen" role="dialog" aria-modal="true" aria-labelledby="homeTitle">
+      <div class="menu-card home-card">
+        <div class="menu-emblem" aria-hidden="true">☾</div>
+        <p class="menu-eyebrow">A MOONLIT ADVENTURE</p>
+        <h1 id="homeTitle">MOONLIGHT<br /><span>VALLEY</span></h1>
+        <p class="menu-description">Find your path through twenty regions. The valley is waiting.</p>
+        <div class="home-actions">
+          <button id="newAdventureButton" class="primary-menu-button" type="button">NEW ADVENTURE</button>
+          <button id="continueButton" class="secondary-menu-button" type="button" disabled>CONTINUE</button>
+        </div>
+        <small id="homeHint" class="home-hint" aria-live="polite">No saved adventure yet.</small>
+      </div>
+    </section>
+
+    <section id="characterCreationScreen" class="menu-screen creation-screen" role="dialog" aria-modal="true" aria-labelledby="creationTitle" hidden>
+      <form id="characterCreationForm" class="menu-card creation-card">
+        <button id="backToHomeButton" class="back-button" type="button">← MAIN MENU</button>
+        <p class="menu-eyebrow">YOUR STORY BEGINS</p>
+        <h2 id="creationTitle">CREATE YOUR WAYFARER</h2>
+        <label class="name-field" for="characterName">CHARACTER NAME</label>
+        <input id="characterName" name="heroName" type="text" maxlength="18" autocomplete="nickname" placeholder="Enter a name" required />
+        <fieldset class="class-fieldset">
+          <legend>CHOOSE YOUR PATH</legend>
+          <div class="class-choice-grid">
+            <button class="class-choice is-selected" type="button" data-class="vanguard" aria-pressed="true">
+              <span class="choice-emblem">⚔</span>
+              <strong>VANGUARD</strong>
+              <small>Begin with Blade Training and stronger strikes.</small>
+            </button>
+            <button class="class-choice" type="button" data-class="warden" aria-pressed="false">
+              <span class="choice-emblem">⬡</span>
+              <strong>WARDEN</strong>
+              <small>Begin with Heartroot and extra health.</small>
+            </button>
+            <button class="class-choice" type="button" data-class="mooncaller" aria-pressed="false">
+              <span class="choice-emblem">✦</span>
+              <strong>MOONCALLER</strong>
+              <small>Begin with Wellspring and extra mana.</small>
+            </button>
+          </div>
+        </fieldset>
+        <label id="replaceSaveWarning" class="replace-save-warning" hidden>
+          <input id="confirmReplaceSave" type="checkbox" />
+          <span>Starting this character will replace your existing saved adventure.</span>
+        </label>
+        <div class="creation-actions">
+          <button id="cancelCreationButton" class="secondary-menu-button" type="button">CANCEL</button>
+          <button class="primary-menu-button" type="submit">BEGIN ADVENTURE</button>
+        </div>
+      </form>
+    </section>
+
+    <main id="gameShell" class="game-shell" hidden>
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-mark">M</span>
+          <div>
+            <p>MOONLIGHT</p>
+            <strong>VALLEY</strong>
+          </div>
+        </div>
+        <div class="day-weather">
+          <span id="dayLabel">DAY 1</span>
+          <span class="divider"></span>
+          <span id="weatherLabel">🌙 Clear Night</span>
+        </div>
+        <div class="topbar-actions">
+          <span id="saveStatus" class="save-status" aria-live="polite">AUTO-SAVE ON</span>
+          <button id="homeButton" class="icon-button" type="button" title="Main menu" aria-label="Main menu">⌂</button>
+          <button id="soundButton" class="icon-button" type="button" title="Toggle sound" aria-label="Toggle sound">♪</button>
+        </div>
+      </header>
+
+      <nav class="game-tabs" role="tablist" aria-label="Game sections">
+        <button id="gameTabWorld" class="game-tab is-active" type="button" role="tab" aria-selected="true" aria-controls="worldTab" tabindex="0" data-game-tab="world">WORLD</button>
+        <button id="gameTabCharacter" class="game-tab" type="button" role="tab" aria-selected="false" aria-controls="characterTab" tabindex="-1" data-game-tab="character">CHARACTER</button>
+        <button id="gameTabSkills" class="game-tab" type="button" role="tab" aria-selected="false" aria-controls="skillsTabPanel" tabindex="-1" data-game-tab="skills">SKILLS</button>
+        <button id="gameTabQuest" class="game-tab" type="button" role="tab" aria-selected="false" aria-controls="questTab" tabindex="-1" data-game-tab="quest">QUEST</button>
+        <button id="gameTabStages" class="game-tab" type="button" role="tab" aria-selected="false" aria-controls="stagesTab" tabindex="-1" data-game-tab="stages">STAGES</button>
+        <button id="gameTabUpgrades" class="game-tab" type="button" role="tab" aria-selected="false" aria-controls="upgradesTab" tabindex="-1" data-game-tab="upgrades">UPGRADES</button>
+        <button id="gameTabMap" class="game-tab" type="button" role="tab" aria-selected="false" aria-controls="mapTab" tabindex="-1" data-game-tab="map">MAP</button>
+        <button id="gameTabInventory" class="game-tab" type="button" role="tab" aria-selected="false" aria-controls="inventoryTab" tabindex="-1" data-game-tab="inventory">INVENTORY</button>
+        <button id="gameTabLog" class="game-tab" type="button" role="tab" aria-selected="false" aria-controls="logTab" tabindex="-1" data-game-tab="log">LOG</button>
+      </nav>
+
+      <div class="game-tab-panels">
+        <section id="worldTab" class="game-tab-panel world-tab-panel" role="tabpanel" aria-labelledby="gameTabWorld" data-game-panel="world">
+          <section class="world-panel">
+            <div class="location-header">
+              <div>
+                <span>LOCATION</span>
+                <h1 id="locationName">MOONHAVEN OUTSKIRTS</h1>
+              </div>
+              <div class="location-controls">
+                <button id="idleButton" class="idle-toggle" type="button" aria-label="Toggle idle auto-adventure" aria-pressed="false">IDLE: OFF</button>
+                <div class="weather-orb">☾</div>
+              </div>
+            </div>
+
+            <div id="worldView" class="world-view">
+              <canvas id="gameCanvas" width="900" height="560" aria-label="RPG world"></canvas>
+              <div class="experience-hud">
+                <div><span>EXPERIENCE</span><strong id="worldXpText">0 / 30 XP</strong></div>
+                <div class="experience-track" role="progressbar" aria-label="Experience" aria-valuemin="0" aria-valuemax="30" aria-valuenow="0">
+                  <div id="worldXpBar"></div>
+                </div>
+                <small id="worldLevelText">LEVEL 1</small>
+              </div>
+              <div class="world-hint">WASD / ARROWS · IDLE MODE HUNTS &amp; FIGHTS</div>
+              <div id="touchControls" class="touch-controls" aria-label="Movement controls">
+                <button type="button" data-move="arrowup" aria-label="Move up">▲</button>
+                <button type="button" data-move="arrowleft" aria-label="Move left">◀</button>
+                <span class="touch-center" aria-hidden="true">✦</span>
+                <button type="button" data-move="arrowright" aria-label="Move right">▶</button>
+                <button type="button" data-move="arrowdown" aria-label="Move down">▼</button>
+              </div>
+              <div id="battleOverlay" class="battle-overlay hidden">
+                <div class="enemy-card">
+                  <span id="enemyKind">SHADOW CREATURE</span>
+                  <canvas id="enemyCanvas" class="enemy-art" width="220" height="200" role="img" aria-label="Enemy model"></canvas>
+                  <strong id="enemyName">Gloomfang</strong>
+                  <div class="enemy-health"><div id="enemyHealthBar"></div></div>
+                  <span id="enemyHealthText">24 / 24</span>
+                </div>
+              </div>
+              <div id="toast" class="toast"></div>
+            </div>
+
+            <div id="actions" class="action-bar">
+              <button class="action-button attack" data-action="attack"><span>⚔</span><div><strong>ATTACK</strong><small>Deal damage</small></div></button>
+              <button class="action-button skill" data-action="skill"><span>✦</span><div><strong>MOONLIGHT</strong><small>Costs 6 mana</small></div></button>
+              <button class="action-button potion" data-action="potion"><span>♥</span><div><strong>POTION</strong><small id="potionCount">3 remaining</small></div></button>
+              <button class="action-button defend" data-action="defend"><span>◆</span><div><strong>DEFEND</strong><small>Halve damage</small></div></button>
+            </div>
+          </section>
+        </section>
+
+        <section id="characterTab" class="game-tab-panel" role="tabpanel" aria-labelledby="gameTabCharacter" data-game-panel="character" hidden>
+          <div class="tab-page">
+            <h2 class="tab-page-title">CHARACTER</h2>
+            <div class="character-tab-layout">
+              <div class="portrait-card">
+                <div class="portrait" aria-label="Traveler portrait">
+                  <div class="moon"></div>
+                  <div class="hero">
+                    <div class="hair"></div>
+                    <div class="face"></div>
+                    <div class="cloak"></div>
+                    <div class="sword"></div>
+                  </div>
+                </div>
+                <div class="hero-name">
+                  <div>
+                    <span>LVL <b id="levelValue">1</b></span>
+                    <strong id="heroName">WAYFARER</strong>
+                    <small id="heroClassText" class="hero-class-text">WANDERER</small>
+                  </div>
+                  <div class="hero-buttons">
+                    <button id="skillTreeButton" class="tiny-button skill-tree-button" type="button">✦ SKILLS <b id="skillPointValue">0</b></button>
+                    <button id="saveButton" class="tiny-button" type="button">SAVE</button>
+                  </div>
+                </div>
+              </div>
+              <div class="character-stats-card">
+                <h3>VITALS &amp; CURRENCY</h3>
+                <div class="stat-bars">
+                  <div class="stat-row">
+                    <span class="stat-icon health">♥</span>
+                    <div class="bar-track"><div id="healthBar" class="bar health-bar"></div></div>
+                    <b id="healthText">30/30</b>
+                  </div>
+                  <div class="stat-row">
+                    <span class="stat-icon mana">◆</span>
+                    <div class="bar-track"><div id="manaBar" class="bar mana-bar"></div></div>
+                    <b id="manaText">15/15</b>
+                  </div>
+                  <div class="stat-row">
+                    <span class="stat-icon xp">✦</span>
+                    <div class="bar-track"><div id="xpBar" class="bar xp-bar"></div></div>
+                    <b id="xpText">0/30</b>
+                  </div>
+                </div>
+                <div class="currency">
+                  <span><i class="coin">●</i> <b id="coinValue">12</b> COINS</span>
+                  <span><i class="gem">◆</i> <b id="gemValue">2</b> MOON GEMS</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="skillsTabPanel" class="game-tab-panel" role="tabpanel" aria-labelledby="gameTabSkills" data-game-panel="skills" hidden>
+          <section class="skill-window skills-tab-window">
+            <header class="skill-window-header">
+              <div>
+                <span>WAYFARER ADVANCEMENT</span>
+                <h2 id="skillTreeTitle">SKILL TREE</h2>
+              </div>
+              <div class="skill-points">UNSPENT POINTS <b id="skillTreePoints">0</b></div>
+              <button id="closeSkillTree" class="skill-close" type="button" aria-label="Back to character">×</button>
+            </header>
+            <div id="skillTreeNodes" class="skill-tree-grid"></div>
+            <footer class="skill-window-footer">Earn one skill point each time you level up. Choose carefully — skills cannot be refunded.</footer>
+          </section>
+        </section>
+
+        <section id="questTab" class="game-tab-panel" role="tabpanel" aria-labelledby="gameTabQuest" data-game-panel="quest" hidden>
+          <div class="tab-page narrow-tab-page">
+            <h2 class="tab-page-title">ACTIVE QUEST</h2>
+            <section class="quest-section tab-card">
+              <div class="section-heading"><span>MAIN QUEST</span><small id="questCount">MAIN</small></div>
+              <div class="quest-card">
+                <h3 id="questTitle">Whispers in the Woods</h3>
+                <p id="questText">Defeat the shadow creatures lurking east of Moonhaven.</p>
+                <div class="quest-progress"><div id="questBar"></div></div>
+                <span id="questProgressText">0 / 3 creatures</span>
+                <div class="quest-reward">
+                  <div>
+                    <small>REWARD</small>
+                    <span id="questRewardText">45 XP · 30 coins · 1 Moon Gem · Moon Shard</span>
+                  </div>
+                  <strong id="questRewardStatus">READY</strong>
+                </div>
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <section id="stagesTab" class="game-tab-panel" role="tabpanel" aria-labelledby="gameTabStages" data-game-panel="stages" hidden>
+          <div class="tab-page narrow-tab-page">
+            <div class="section-heading tab-section-heading">
+              <span>EXPEDITION</span>
+              <div class="stage-tools">
+                <small id="zoneDanger">STAGE 1 · 0/10</small>
+                <button id="autoStageButton" class="stage-toggle" type="button" aria-label="Toggle automatic stage advancement" aria-pressed="true">AUTO ON</button>
+                <button id="nextStageButton" class="stage-toggle next-stage" type="button" hidden>NEXT</button>
+              </div>
+            </div>
+            <section id="stageCard" class="stage-card" aria-label="Campaign stage details">
+              <header class="stage-card-title">
+                <div>
+                  <small id="stageNumber">STAGE 1 OF 20</small>
+                  <h2 id="stageName">Moonhaven Outskirts</h2>
+                </div>
+                <span id="stageEmblem" aria-hidden="true">✦</span>
+              </header>
+              <p id="stageDescription">Follow the moonlit trail through the old forest.</p>
+              <div class="stage-objective">
+                <span id="stageObjective">CLEAR THE REGION</span>
+                <b id="stageKillText">0 / 10</b>
+              </div>
+              <div class="stage-track"><div id="stageKillBar"></div></div>
+              <div class="stage-meta">
+                <div><small>THREAT</small><strong id="stageThreat">LOW</strong></div>
+                <div class="stage-enemies"><small>KNOWN FOES</small><strong id="stageEnemyRoster">Gloomfang · Shade · Wisp</strong></div>
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <section id="upgradesTab" class="game-tab-panel" role="tabpanel" aria-labelledby="gameTabUpgrades" data-game-panel="upgrades" hidden>
+          <div class="tab-page narrow-tab-page">
+            <section class="upgrade-shop" aria-label="Coin upgrades">
+              <div class="section-heading upgrade-heading">
+                <span>UPGRADE SHOP</span>
+                <span class="upgrade-wallet" aria-label="Coins available"><i class="coin">●</i><b id="shopCoinValue">12</b></span>
+              </div>
+              <div id="upgradeList" class="upgrade-list"></div>
+            </section>
+          </div>
+        </section>
+
+        <section id="mapTab" class="game-tab-panel" role="tabpanel" aria-labelledby="gameTabMap" data-game-panel="map" hidden>
+          <div class="tab-page narrow-tab-page">
+            <h2 class="tab-page-title">REGION MAP</h2>
+            <div class="minimap map-tab-card">
+              <canvas id="mapCanvas" width="260" height="210" aria-label="Region map"></canvas>
+              <div id="mapLabel" class="map-label">MOONHAVEN</div>
+            </div>
+          </div>
+        </section>
+
+        <section id="inventoryTab" class="game-tab-panel" role="tabpanel" aria-labelledby="gameTabInventory" data-game-panel="inventory" hidden>
+          <div class="tab-page inventory-tab-page">
+            <div class="section-heading tab-section-heading"><span>INVENTORY</span><small id="inventoryCount">4/12</small></div>
+            <div id="inventory" class="inventory"></div>
+          </div>
+        </section>
+
+        <section id="logTab" class="game-tab-panel" role="tabpanel" aria-labelledby="gameTabLog" data-game-panel="log" hidden>
+          <div class="tab-page narrow-tab-page log-tab-page">
+            <div class="section-heading tab-section-heading"><span>ADVENTURE LOG</span><small id="logCount">LIVE</small></div>
+            <div id="log" class="log">
+              <p><time>NOW</time><span>You arrived at Moonhaven Outskirts.</span></p>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+    <div id="campaignVictoryModal" class="skill-modal campaign-victory-modal" role="dialog" aria-modal="true" aria-labelledby="campaignVictoryTitle" hidden>
+      <section class="campaign-victory-card">
+        <div class="victory-seal" aria-hidden="true">✦</div>
+        <span>THE VALLEY IS SAFE</span>
+        <h2 id="campaignVictoryTitle">THE FINAL BOSS HAS FALLEN</h2>
+        <p>You conquered all twenty regions and ended the shadow curse.</p>
+        <div class="victory-reward">CAMPAIGN REWARD <b>+5 MOON GEMS</b></div>
+        <button id="dismissVictory" type="button">RETURN TO THE VALLEY</button>
+      </section>
+    </div>
+    <script src="game.js"></script>
+  </body>
+</html>
