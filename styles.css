@@ -235,7 +235,12 @@ button { font: inherit; touch-action: manipulation; }
   padding: 14px 18px; border: 1px solid var(--line); border-radius: var(--radius-md);
   background: linear-gradient(145deg, #111b2c, #0a1020);
 }
-.quest-section.tab-card .quest-card { padding: 14px 0 4px; }
+.quest-section.tab-card .quest-card { padding: 14px 0 10px; }
+.quest-list { display: grid; max-height: min(68vh, 620px); overflow-y: auto; }
+.quest-card-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.quest-status { flex: 0 0 auto; color: #a38e5e; font-size: 8px; letter-spacing: 1px; }
+.quest-card.is-complete .quest-status { color: #91d4b8; }
+.quest-card.is-complete h3 { color: #91d4b8; }
 .tab-page .stage-card { margin-top: 12px; padding: 18px; }
 .tab-page .stage-card-title h2 { font-size: 20px; }
 .tab-page .stage-card > p { min-height: 38px; font-size: 12px; }
@@ -256,8 +261,11 @@ button { font: inherit; touch-action: manipulation; }
   padding: 12px; border: 1px solid #263552; border-radius: var(--radius-sm);
   background: rgba(5, 10, 20, .52);
 }
+.weapon-card[data-rarity="uncommon"], .armor-card[data-rarity="uncommon"] { border-color: #6a9c7d; }
 .weapon-card[data-rarity="rare"], .armor-card[data-rarity="rare"] { border-color: #5f9da9; }
 .weapon-card[data-rarity="epic"], .armor-card[data-rarity="epic"] { border-color: #aa80d5; box-shadow: inset 0 0 18px rgba(170,128,213,.08); }
+.weapon-card[data-rarity="legendary"], .armor-card[data-rarity="legendary"] { border-color: #d3a94e; box-shadow: inset 0 0 18px rgba(211,169,78,.1); }
+.weapon-card[data-rarity="mythic"], .armor-card[data-rarity="mythic"] { border-color: #d681c4; box-shadow: inset 0 0 18px rgba(214,129,196,.12); }
 .weapon-card[data-rarity="common"], .armor-card[data-rarity="common"] { border-color: #66748a; }
 .weapon-icon {
   width: 40px; height: 40px; display: grid; place-items: center;
@@ -534,9 +542,11 @@ button { font: inherit; touch-action: manipulation; }
 }
 .slot.empty { color:#1a2940; } .slot:hover { border-color:#647796; }
 .slot small { position:absolute; right:4px; bottom:3px; font-size:8px; }
+.slot[data-rarity="uncommon"] { border-color:#6a9c7d; }
 .slot[data-rarity="rare"] { border-color:#5f9da9; }
 .slot[data-rarity="epic"] { border-color:#aa80d5; box-shadow:inset 0 0 14px rgba(170,128,213,.12); }
-.slot[data-rarity="gold"] { border-color:#9c8150; }
+.slot[data-rarity="legendary"] { border-color:#d3a94e; box-shadow:inset 0 0 14px rgba(211,169,78,.12); }
+.slot[data-rarity="mythic"] { border-color:#d681c4; box-shadow:inset 0 0 14px rgba(214,129,196,.14); }
 .log { height:120px; overflow:hidden; }
 .log p { margin:0; padding:7px 0; border-bottom:1px solid #18243a; display:grid; grid-template-columns:38px 1fr; gap:5px; font-size:9px; line-height:1.35; }
 .log time { color:#596c86; } .log span { color:#9dabbd; }

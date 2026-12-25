@@ -17,7 +17,11 @@ const coinUpgradeDefinitions = [
   { id: "coinBoost", name: "Bounty purse", limit: 5, baseCost: 60, costStep: 55, summary: rank => `+${rank * 10}% coins earned` },
   { id: "lootLuck", name: "Fortune charm", limit: 5, baseCost: 75, costStep: 65, summary: rank => `+${rank * 5}% loot chance` },
   { id: "potionCapacity", name: "Potion satchel", limit: 5, baseCost: 50, costStep: 50, summary: rank => `+${rank} potion capacity`, maxPotions: 1 },
-  { id: "criticalChance", name: "Critical strikes", limit: 5, baseCost: 70, costStep: 70, summary: rank => `+${rank * 4}% critical chance` }
+  { id: "criticalChance", name: "Critical strikes", limit: 5, baseCost: 70, costStep: 70, summary: rank => `+${rank * 4}% critical chance` },
+  { id: "manaRegen", name: "Mana focus", limit: 5, baseCost: 60, costStep: 55, summary: rank => `Regenerate mana every ${Math.max(.8, 3 - rank * .35).toFixed(2)}s` },
+  { id: "criticalPower", name: "Critical force", limit: 5, baseCost: 85, costStep: 75, summary: rank => `Critical hits deal +${rank * 25}% extra damage` },
+  { id: "lootQuality", name: "Relic appraisal", limit: 5, baseCost: 90, costStep: 80, summary: rank => `+${rank * 12}% weight for higher rarity loot` },
+  { id: "victoryRecovery", name: "Battle recovery", limit: 5, baseCost: 55, costStep: 50, summary: rank => `Restore ${rank * 2} health after victories` }
 ];
 
 function createInitialState() {
@@ -38,7 +42,8 @@ function createInitialState() {
       wellspring: false, moonfire: false, starfire: false, arcaneFlow: false, lunarMastery: false,
       pathfinder: false, predatorMark: false, trailblazer: false, fieldMedic: false, keenSenses: false,
       coinAffinity: false, luckyFind: false, merchantFavor: false, potionScavenger: false, bossBane: false,
-      ironhide: false, fortitude: false, fieldDressing: false, thickSkin: false, unbreakable: false
+      ironhide: false, fortitude: false, fieldDressing: false, thickSkin: false, unbreakable: false,
+      relicHunter: false, gildedTouch: false, runeWeaver: false, deadeye: false, masterwork: false
     },
     weapons: [
       { id: "starter-iron-sword", name: "Iron Sword", icon: "⚔", rarity: "common", damage: 2, stage: 1, perks: [] }
@@ -51,6 +56,8 @@ function createInitialState() {
     defending: false,
     battle: null,
     questDone: false,
+    questProgress: { kills: 0, bosses: 0, loot: 0, stages: 0 },
+    completedQuests: [],
     inventory: [
       { name: "Health Potion", icon: "♦", rarity: "rare", count: 3 },
       { name: "Moon Shard", icon: "◆", rarity: "rare", count: 2 },
@@ -138,6 +145,18 @@ const skillBranches = [
       { id: "fieldDressing", name: "Field Dressing", detail: "Restore 5 health after each victory.", requires: "fortitude" },
       { id: "thickSkin", name: "Thick Skin", detail: "Take 1 less damage from each enemy hit.", requires: "fieldDressing" },
       { id: "unbreakable", name: "Unbreakable", detail: "+20 maximum health and restore 20 health.", requires: "thickSkin" }
+    ]
+  },
+  {
+    name: "ARTIFICER",
+    color: "#c798e8",
+    description: "Refine your craft and turn found relics into greater power.",
+    skills: [
+      { id: "relicHunter", name: "Relic Hunter", detail: "+10% chance to find loot." },
+      { id: "gildedTouch", name: "Gilded Touch", detail: "Earn 10% more coins from victories.", requires: "relicHunter" },
+      { id: "runeWeaver", name: "Rune Weaver", detail: "+5 Moonlight damage.", requires: "gildedTouch" },
+      { id: "deadeye", name: "Deadeye", detail: "+5% critical chance.", requires: "runeWeaver" },
+      { id: "masterwork", name: "Masterwork", detail: "Improve your odds of finding higher rarity loot.", requires: "deadeye" }
     ]
   }
 ];
@@ -332,6 +351,15 @@ const campaignStages = [
   }
 ];
 
+const lootRarities = [
+  { id: "common", name: "Common", minStage: 1, weight: 50, statBonus: 0, perkCount: 1 },
+  { id: "uncommon", name: "Uncommon", minStage: 2, weight: 24, statBonus: 1, perkCount: 1 },
+  { id: "rare", name: "Rare", minStage: 5, weight: 15, statBonus: 2, perkCount: 1 },
+  { id: "epic", name: "Epic", minStage: 10, weight: 7, statBonus: 3, perkCount: 2 },
+  { id: "legendary", name: "Legendary", minStage: 20, weight: 3, statBonus: 5, perkCount: 2 },
+  { id: "mythic", name: "Mythic", minStage: 40, weight: 1, statBonus: 7, perkCount: 3, endlessOnly: true }
+];
+
 const lootPools = [
   [
     { name: "Moonleaf", icon: "❋", rarity: "common", weight: 6, coinValue: 4 },
@@ -487,12 +515,39 @@ const bossLoot = [
   { name: "Astral Sovereign's Crown", icon: "♛", rarity: "epic", coinValue: 60 }
 ];
 
-const questReward = {
-  xp: 45,
-  coins: 30,
-  gems: 1,
-  item: { name: "Moon Shard", icon: "◆", rarity: "rare", coinValue: 8 }
-};
+const questDefinitions = [
+  {
+    id: "whispers", title: "Whispers in the Woods",
+    description: "Defeat the shadow creatures lurking east of Moonhaven.",
+    event: "kills", target: 3,
+    reward: { xp: 45, coins: 30, gems: 1, item: { name: "Moon Shard", icon: "◆", rarity: "rare", coinValue: 8 } }
+  },
+  {
+    id: "path-cleared", title: "Clear the Path",
+    description: "Defeat 15 creatures and make the roads safe for travelers.",
+    event: "kills", target: 15,
+    reward: { xp: 90, coins: 55, gems: 1 }
+  },
+  {
+    id: "champion-hunter", title: "Champion Hunter",
+    description: "Defeat a region boss and claim its bounty.",
+    event: "bosses", target: 1,
+    reward: { xp: 130, coins: 85, gems: 2 }
+  },
+  {
+    id: "relic-seeker", title: "Relic Seeker",
+    description: "Collect five pieces of loot from your adventures.",
+    event: "loot", target: 5,
+    reward: { xp: 75, coins: 60, gems: 1 }
+  },
+  {
+    id: "region-rover", title: "Beyond the Trail",
+    description: "Advance through three new stages.",
+    event: "stages", target: 3,
+    reward: { xp: 100, coins: 75, gems: 1 }
+  }
+];
+const questProgressKeys = ["kills", "bosses", "loot", "stages"];
 const inventoryLimit = 12;
 
 const gameShell = document.getElementById("gameShell");
@@ -1330,7 +1385,8 @@ function performAction(action) {
     state.mana -= 6;
     const baseDamage = 12 + state.level * 3 + Math.floor(Math.random() * 5) +
       (state.skills.moonfire ? 5 : 0) + (state.skills.starfire ? 4 : 0) +
-      (state.skills.lunarMastery ? 8 : 0) + state.upgrades.moonlightDamage * 5 +
+      (state.skills.lunarMastery ? 8 : 0) + (state.skills.runeWeaver ? 5 : 0) +
+      state.upgrades.moonlightDamage * 5 +
       getWeaponPerkValue("moonlightBonus");
     const { damage, critical } = calculateOutgoingDamage(baseDamage);
     state.battle.health -= damage;
@@ -1361,9 +1417,10 @@ function calculateOutgoingDamage(baseDamage) {
   const bossMultiplier = state.battle.isBoss && state.skills.bossBane ? 1.2 : 1;
   const damage = Math.floor(baseDamage * bossMultiplier);
   const criticalChance = Math.min(.75, state.upgrades.criticalChance * .04 +
-    getWeaponPerkValue("criticalChance"));
+    (state.skills.deadeye ? .05 : 0) + getWeaponPerkValue("criticalChance"));
   const critical = Math.random() < criticalChance;
-  return { damage: critical ? damage * 2 : damage, critical };
+  const criticalMultiplier = 2 + state.upgrades.criticalPower * .25;
+  return { damage: critical ? Math.floor(damage * criticalMultiplier) : damage, critical };
 }
 
 function chooseAutoAction() {
@@ -1412,6 +1469,7 @@ function advanceStage() {
   if (!state.stageReady || (!state.endlessMode && state.stage >= campaignStages.length) ||
       state.campaignComplete) return;
   state.stage++;
+  trackQuestEvent("stages");
   state.stageKills = 0;
   state.stageReady = false;
   configureStageEnemies();
@@ -1474,9 +1532,72 @@ function addItemToInventory(item, source) {
   return true;
 }
 
+function completeQuest(quest) {
+  const reward = quest.reward;
+  state.completedQuests.push(quest.id);
+  state.xp += reward.xp;
+  state.coins += reward.coins;
+  state.gems += reward.gems;
+  if (reward.item) addItemToInventory(reward.item, "Quest reward");
+  state.questDone = state.completedQuests.includes("whispers");
+  addLog(`Quest complete: ${quest.title}. +${reward.xp} XP, +${reward.coins} coins, +${reward.gems} Moon Gems.`);
+  showToast(`${quest.title} complete`);
+}
+
+function trackQuestEvent(event) {
+  if (!questProgressKeys.includes(event)) return;
+  const eventLimit = Math.max(...questDefinitions
+    .filter(quest => quest.event === event)
+    .map(quest => quest.target));
+  state.questProgress[event] = Math.min(eventLimit, state.questProgress[event] + 1);
+  for (const quest of questDefinitions) {
+    if (quest.event === event && state.questProgress[event] >= quest.target &&
+        !state.completedQuests.includes(quest.id)) {
+      completeQuest(quest);
+    }
+  }
+}
+
+function processLevelUps() {
+  while (state.xp >= state.xpNext) {
+    state.xp -= state.xpNext;
+    state.level++;
+    state.skillPoints++;
+    state.xpNext = 30 + state.level * 15;
+    state.maxHealth += 8;
+    state.maxMana += 4;
+    state.health = state.maxHealth;
+    state.mana = state.maxMana;
+    addLog(`Level ${state.level}! You earned a skill point.`);
+  }
+}
+
+function rollLootRarity(stage, minimumRarity = "common") {
+  const minimumIndex = lootRarities.findIndex(rarity => rarity.id === minimumRarity);
+  const eligible = lootRarities.filter((rarity, index) =>
+    stage >= rarity.minStage && index >= Math.max(0, minimumIndex) &&
+    (!rarity.endlessOnly || state.endlessMode));
+  const candidates = eligible.length ? eligible : [lootRarities[Math.max(0, minimumIndex)]];
+  const qualityBonus = state.upgrades.lootQuality * .12 +
+    (state.skills.masterwork ? .25 : 0);
+  const totalWeight = candidates.reduce((total, rarity) => {
+    const rarityIndex = lootRarities.indexOf(rarity);
+    const bonus = rarityIndex === 0 ? 1 : 1 + qualityBonus * rarityIndex;
+    return total + rarity.weight * bonus;
+  }, 0);
+  let roll = Math.random() * totalWeight;
+  for (const rarity of candidates) {
+    const rarityIndex = lootRarities.indexOf(rarity);
+    const bonus = rarityIndex === 0 ? 1 : 1 + qualityBonus * rarityIndex;
+    roll -= rarity.weight * bonus;
+    if (roll < 0) return rarity;
+  }
+  return candidates[candidates.length - 1];
+}
+
 function rollLoot(stage) {
   const dropChance = Math.min(.95, .5 + state.upgrades.lootLuck * .05 +
-    (state.skills.luckyFind ? .15 : 0));
+    (state.skills.luckyFind ? .15 : 0) + (state.skills.relicHunter ? .1 : 0));
   if (Math.random() >= dropChance) return null;
   if (Math.random() < .2) return rollWeaponLoot(stage);
   if (Math.random() < .2) return rollArmorLoot(stage);
@@ -1487,9 +1608,10 @@ function rollLoot(stage) {
   let roll = Math.random() * totalWeight;
   for (const item of pool) {
     roll -= item.weight;
-    if (roll < 0) return item;
+    if (roll < 0) return { ...item, rarity: rollLootRarity(stage, item.rarity).id };
   }
-  return pool[pool.length - 1];
+  const item = pool[pool.length - 1];
+  return { ...item, rarity: rollLootRarity(stage, item.rarity).id };
 }
 
 function rollWeaponLoot(stage) {
@@ -1504,11 +1626,11 @@ function rollWeaponLoot(stage) {
     }
   }
 
-  const rarity = stage >= 12 ? "epic" : stage >= 5 ? "rare" : "common";
-  const rarityBonus = rarity === "epic" ? 2 : rarity === "rare" ? 1 : 0;
+  const rarity = rollLootRarity(stage);
+  const rarityBonus = rarity.statBonus;
   const availablePerks = [...weaponPerks];
   const perks = [];
-  const perkCount = rarity === "epic" ? 2 : 1;
+  const perkCount = rarity.perkCount;
   for (let i = 0; i < perkCount; i++) {
     const index = Math.floor(Math.random() * availablePerks.length);
     perks.push(availablePerks.splice(index, 1)[0]);
@@ -1518,7 +1640,7 @@ function rollWeaponLoot(stage) {
     id: `weapon-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     name: baseWeapon.name,
     icon: baseWeapon.icon,
-    rarity,
+    rarity: rarity.id,
     damage: 2 + Math.floor((stage - 1) / 3) + rarityBonus,
     stage,
     perks
@@ -1537,14 +1659,14 @@ function rollArmorLoot(stage) {
     }
   }
 
-  const rarity = stage >= 12 ? "epic" : stage >= 5 ? "rare" : "common";
-  const rarityBonus = rarity === "epic" ? 2 : rarity === "rare" ? 1 : 0;
+  const rarity = rollLootRarity(stage);
+  const rarityBonus = rarity.statBonus;
   return {
     type: "armor",
     id: `armor-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     name: baseArmor.name,
     icon: baseArmor.icon,
-    rarity,
+    rarity: rarity.id,
     defense: 1 + Math.floor((stage - 1) / 4) + rarityBonus,
     stage
   };
@@ -1556,14 +1678,17 @@ function awardLoot(stage, isBoss) {
   const item = isBoss ? bossLoot[bossRewardIndex] : rollLoot(stage);
   if (item) {
     const source = isBoss ? "Boss reward" : "Loot";
-    if (addItemToInventory(item, source)) showToast(`${source}: ${item.name}`);
+    if (addItemToInventory(item, source)) {
+      trackQuestEvent("loot");
+      showToast(`${source}: ${item.name}`);
+    }
   }
   if (isBoss) {
     const weapon = rollWeaponLoot(stage);
-    addItemToInventory(weapon, "Boss weapon reward");
+    if (addItemToInventory(weapon, "Boss weapon reward")) trackQuestEvent("loot");
     showToast(`Boss weapon: ${weapon.name}`);
     const armor = rollArmorLoot(stage);
-    addItemToInventory(armor, "Boss armor reward");
+    if (addItemToInventory(armor, "Boss armor reward")) trackQuestEvent("loot");
     showToast(`Boss armor: ${armor.name}`);
   }
 }
@@ -1591,7 +1716,8 @@ function endBattle(won, message) {
     }
 
     state.kills++;
-    const victoryHealing = (state.skills.secondWind ? 5 : 0) +
+    const victoryHealing = state.upgrades.victoryRecovery * 2 +
+      (state.skills.secondWind ? 5 : 0) +
       (state.skills.rejuvenation ? 10 : 0) + (state.skills.fieldDressing ? 5 : 0) +
       getWeaponPerkValue("healOnVictory");
     if (victoryHealing) {
@@ -1606,7 +1732,8 @@ function endBattle(won, message) {
       (state.skills.trailblazer ? .15 : 0)));
     const baseCoins = isBoss ? 75 : 4 + Math.floor(Math.random() * 5) + (enemyStage - 1) * 2;
     const coins = Math.floor(baseCoins * (1 + state.upgrades.coinBoost * .1 +
-      (state.skills.coinAffinity ? .15 : 0) + getWeaponPerkValue("coinBonus")));
+      (state.skills.coinAffinity ? .15 : 0) + (state.skills.gildedTouch ? .1 : 0) +
+      getWeaponPerkValue("coinBonus")));
     state.xp += xp;
     state.coins += coins;
     addLog(`${enemyName} defeated. +${xp} XP, +${coins} coins.`);
@@ -1615,12 +1742,15 @@ function endBattle(won, message) {
       state.potions++;
       addLog(`Potion Scavenger found a potion (${state.potions}/${state.maxPotions}).`);
     }
+    trackQuestEvent("kills");
+    if (isBoss) trackQuestEvent("bosses");
     awardLoot(enemyStage, isBoss);
     showToast(`Victory! +${xp} XP`);
 
     if (isBoss && state.endlessMode) {
       state.bossReady = false;
       state.stage++;
+      trackQuestEvent("stages");
       state.stageKills = 0;
       stageAdvanced = true;
       configureStageEnemies();
@@ -1650,6 +1780,7 @@ function endBattle(won, message) {
             : `${getStageDefinition().boss} has emerged in the citadel.`);
         } else if (state.autoStage) {
           state.stage++;
+          trackQuestEvent("stages");
           state.stageKills = 0;
           stageAdvanced = true;
           configureStageEnemies();
@@ -1661,26 +1792,7 @@ function endBattle(won, message) {
         }
       }
     }
-    if (state.kills >= 3 && !state.questDone) {
-      state.questDone = true;
-      state.xp += questReward.xp;
-      state.coins += questReward.coins;
-      state.gems += questReward.gems;
-      addItemToInventory(questReward.item, "Quest reward");
-      addLog(`Quest complete: Whispers in the Woods. +${questReward.xp} XP, +${questReward.coins} coins, +${questReward.gems} Moon Gem.`);
-      showToast("Quest complete! Rewards claimed");
-    }
-    while (state.xp >= state.xpNext) {
-      state.xp -= state.xpNext;
-      state.level++;
-      state.skillPoints++;
-      state.xpNext = 30 + state.level * 15;
-      state.maxHealth += 8;
-      state.maxMana += 4;
-      state.health = state.maxHealth;
-      state.mana = state.maxMana;
-      addLog(`Level ${state.level}! You earned a skill point.`);
-    }
+    processLevelUps();
     if (stageAdvanced) {
       addLog(`Entering ${getStageDefinition().name}.`);
       showToast(`${getStageDefinition().name}`);
@@ -1765,26 +1877,77 @@ function updateUI() {
   document.getElementById("stageKillBar").style.width =
     `${state.campaignComplete || state.bossReady ? 100 : Math.min(state.stageKills / 10, 1) * 100}%`;
   document.getElementById("mapLabel").textContent = region.shortName;
-  document.getElementById("questCount").textContent = state.questDone ? "DONE" : "MAIN";
-  document.getElementById("questProgressText").textContent =
-    state.questDone ? "Complete — rewards claimed" : `${Math.min(state.kills, 3)} / 3 creatures`;
-  document.getElementById("questBar").style.width = `${state.questDone ? 100 : Math.min(state.kills / 3, 1) * 100}%`;
-  document.getElementById("questRewardText").textContent =
-    `+${questReward.xp} XP · +${questReward.coins} coins · +${questReward.gems} Moon Gem · ${questReward.item.name}`;
-  document.getElementById("questRewardStatus").textContent = state.questDone ? "CLAIMED" : "READY";
+  renderQuestList();
   document.getElementById("inventoryCount").textContent = `${state.inventory.length}/12`;
   document.getElementById("equipmentCount").textContent =
     `${state.weapons.length} ${state.weapons.length === 1 ? "WEAPON" : "WEAPONS"} · ${state.armors.length} ARMOR`;
   updateCombatButtons();
-  if (state.questDone) {
-    document.getElementById("questTitle").textContent = "Whispers Silenced";
-    document.getElementById("questText").textContent = "The grove is safe—for now. Your reward has been claimed.";
-  }
   renderInventory();
   renderEquipment();
   renderSkillTree();
   drawMap();
   scheduleAutosave();
+}
+
+function renderQuestList() {
+  const container = document.getElementById("questList");
+  container.replaceChildren();
+  const completedCount = state.completedQuests.length;
+  document.getElementById("questCount").textContent =
+    `${completedCount}/${questDefinitions.length} DONE`;
+  for (const quest of questDefinitions) {
+    const completed = state.completedQuests.includes(quest.id);
+    const progress = Math.min(state.questProgress[quest.event], quest.target);
+    const card = document.createElement("article");
+    card.className = `quest-card${completed ? " is-complete" : ""}`;
+
+    const header = document.createElement("div");
+    header.className = "quest-card-heading";
+    const title = document.createElement("h3");
+    title.textContent = quest.title;
+    const status = document.createElement("strong");
+    status.className = "quest-status";
+    status.textContent = completed ? "COMPLETE" : "ACTIVE";
+    header.append(title, status);
+
+    const description = document.createElement("p");
+    description.textContent = quest.description;
+    const progressTrack = document.createElement("div");
+    progressTrack.className = "quest-progress";
+    progressTrack.setAttribute("role", "progressbar");
+    progressTrack.setAttribute("aria-label", `${quest.title} progress`);
+    progressTrack.setAttribute("aria-valuemin", "0");
+    progressTrack.setAttribute("aria-valuemax", String(quest.target));
+    progressTrack.setAttribute("aria-valuenow", String(completed ? quest.target : progress));
+    const progressBar = document.createElement("div");
+    progressBar.style.width = `${completed ? 100 : progress / quest.target * 100}%`;
+    progressTrack.appendChild(progressBar);
+
+    const progressText = document.createElement("span");
+    const unit = { kills: "creatures", bosses: "bosses", loot: "loot pieces", stages: "stages" }[quest.event];
+    progressText.textContent = `${completed ? quest.target : progress} / ${quest.target} ${unit}`;
+
+    const reward = document.createElement("div");
+    reward.className = "quest-reward";
+    const rewardDetails = document.createElement("div");
+    const rewardLabel = document.createElement("small");
+    rewardLabel.textContent = "REWARD";
+    const rewardText = document.createElement("span");
+    const rewardParts = [
+      `+${quest.reward.xp} XP`,
+      `+${quest.reward.coins} coins`,
+      `+${quest.reward.gems} ${quest.reward.gems === 1 ? "Moon Gem" : "Moon Gems"}`
+    ];
+    if (quest.reward.item) rewardParts.push(quest.reward.item.name);
+    rewardText.textContent = rewardParts.join(" · ");
+    rewardDetails.append(rewardLabel, rewardText);
+    const rewardStatus = document.createElement("strong");
+    rewardStatus.textContent = completed ? "CLAIMED" : "AUTO";
+    reward.append(rewardDetails, rewardStatus);
+
+    card.append(header, description, progressTrack, progressText, reward);
+    container.appendChild(card);
+  }
 }
 
 function renderSkillTree() {
@@ -2298,7 +2461,7 @@ function saveGame() {
 function normalizeSavedWeapon(weapon) {
   if (!weapon || typeof weapon !== "object" || typeof weapon.id !== "string" ||
       typeof weapon.name !== "string") return null;
-  const rarity = ["common", "rare", "epic"].includes(weapon.rarity) ? weapon.rarity : "common";
+  const rarity = lootRarities.some(item => item.id === weapon.rarity) ? weapon.rarity : "common";
   const perks = Array.isArray(weapon.perks) ? weapon.perks.flatMap(savedPerk => {
     const perk = weaponPerks.find(item => item.id === savedPerk?.id);
     return perk ? [{ ...perk }] : [];
@@ -2318,7 +2481,7 @@ function normalizeSavedWeapon(weapon) {
 function normalizeSavedArmor(armor) {
   if (!armor || typeof armor !== "object" || typeof armor.id !== "string" ||
       typeof armor.name !== "string") return null;
-  const rarity = ["common", "rare", "epic"].includes(armor.rarity) ? armor.rarity : "common";
+  const rarity = lootRarities.some(item => item.id === armor.rarity) ? armor.rarity : "common";
   return {
     type: "armor",
     id: armor.id.slice(0, 100),
@@ -2365,6 +2528,32 @@ function loadGame() {
       Math.max(0, Math.min(upgradeLimits[type], rank)) : 0;
   }
   state.skills = { ...createInitialState().skills, ...(saved.skills || {}) };
+  const savedQuestProgress = saved.questProgress && typeof saved.questProgress === "object" &&
+    !Array.isArray(saved.questProgress) ? saved.questProgress : null;
+  const legacyKillProgress = Number.isInteger(saved.kills) ? Math.max(0, saved.kills) : 0;
+  state.questProgress = Object.fromEntries(questProgressKeys.map(key => {
+    const savedValue = savedQuestProgress?.[key];
+    const legacyValue = key === "kills" ? legacyKillProgress : 0;
+    const value = Number.isInteger(savedValue) ? savedValue : legacyValue;
+    const eventLimit = Math.max(...questDefinitions
+      .filter(quest => quest.event === key)
+      .map(quest => quest.target));
+    return [key, Math.max(0, Math.min(eventLimit, value))];
+  }));
+  const validQuestIds = new Set(questDefinitions.map(quest => quest.id));
+  state.completedQuests = Array.isArray(saved.completedQuests)
+    ? [...new Set(saved.completedQuests.filter(id => validQuestIds.has(id)))]
+    : [];
+  if (saved.questDone && !state.completedQuests.includes("whispers")) {
+    state.completedQuests.push("whispers");
+  }
+  for (const quest of questDefinitions) {
+    if (state.questProgress[quest.event] >= quest.target &&
+        !state.completedQuests.includes(quest.id)) {
+      completeQuest(quest);
+    }
+  }
+  state.questDone = state.completedQuests.includes("whispers");
   if (Array.isArray(saved.weapons)) {
     const seenWeaponIds = new Set();
     state.weapons = saved.weapons.map(normalizeSavedWeapon).filter(weapon => {
@@ -2429,6 +2618,7 @@ function loadGame() {
     state.stageReady = false;
     state.bossReady = false;
   }
+  processLevelUps();
 }
 
 function loop(time) {
@@ -2444,7 +2634,8 @@ function loop(time) {
     }
     if (state.mana < state.maxMana) {
       manaRegenElapsed += deltaTime;
-      const regenInterval = state.skills.arcaneFlow ? 2 : 3;
+      const baseRegenInterval = state.skills.arcaneFlow ? 2 : 3;
+      const regenInterval = Math.max(.8, baseRegenInterval - state.upgrades.manaRegen * .35);
       if (manaRegenElapsed >= regenInterval) {
         state.mana = Math.min(state.maxMana, state.mana + Math.floor(manaRegenElapsed / regenInterval));
         manaRegenElapsed %= regenInterval;
