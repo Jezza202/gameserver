@@ -80,24 +80,21 @@
         </div>
       </header>
 
-      <nav class="game-tabs" aria-label="Game sections">
-        <label for="gameSectionSelect">GAME SECTION</label>
-        <select id="gameSectionSelect" class="game-tab-select">
-          <option value="world" data-game-tab="world">WORLD</option>
-          <option value="character" data-game-tab="character">CHARACTER</option>
-          <option value="skills" data-game-tab="skills">SKILLS</option>
-          <option value="quest" data-game-tab="quest">QUEST</option>
-          <option value="stages" data-game-tab="stages">STAGES</option>
-          <option value="upgrades" data-game-tab="upgrades">UPGRADES</option>
-          <option value="map" data-game-tab="map">MAP</option>
-          <option value="inventory" data-game-tab="inventory">INVENTORY</option>
-          <option value="equipment" data-game-tab="equipment">EQUIPMENT</option>
-          <option value="log" data-game-tab="log">LOG</option>
-        </select>
+      <nav class="game-tabs" role="tablist" aria-label="Game sections">
+        <button id="gameTabWorld" class="game-tab is-active" type="button" role="tab" aria-selected="true" aria-controls="worldTab" tabindex="0" data-game-tab="world">WORLD</button>
+        <button id="gameTabCharacter" class="game-tab" type="button" role="tab" aria-selected="false" aria-controls="characterTab" tabindex="-1" data-game-tab="character">CHARACTER</button>
+        <button id="gameTabSkills" class="game-tab" type="button" role="tab" aria-selected="false" aria-controls="skillsTabPanel" tabindex="-1" data-game-tab="skills">SKILLS</button>
+        <button id="gameTabQuest" class="game-tab" type="button" role="tab" aria-selected="false" aria-controls="questTab" tabindex="-1" data-game-tab="quest">QUEST</button>
+        <button id="gameTabStages" class="game-tab" type="button" role="tab" aria-selected="false" aria-controls="stagesTab" tabindex="-1" data-game-tab="stages">STAGES</button>
+        <button id="gameTabUpgrades" class="game-tab" type="button" role="tab" aria-selected="false" aria-controls="upgradesTab" tabindex="-1" data-game-tab="upgrades">UPGRADES</button>
+        <button id="gameTabMap" class="game-tab" type="button" role="tab" aria-selected="false" aria-controls="mapTab" tabindex="-1" data-game-tab="map">MAP</button>
+        <button id="gameTabInventory" class="game-tab" type="button" role="tab" aria-selected="false" aria-controls="inventoryTab" tabindex="-1" data-game-tab="inventory">INVENTORY</button>
+        <button id="gameTabEquipment" class="game-tab" type="button" role="tab" aria-selected="false" aria-controls="equipmentTab" tabindex="-1" data-game-tab="equipment">EQUIPMENT</button>
+        <button id="gameTabLog" class="game-tab" type="button" role="tab" aria-selected="false" aria-controls="logTab" tabindex="-1" data-game-tab="log">LOG</button>
       </nav>
 
       <div class="game-tab-panels">
-        <section id="worldTab" class="game-tab-panel world-tab-panel" role="region" aria-label="World" data-game-panel="world">
+        <section id="worldTab" class="game-tab-panel world-tab-panel" role="tabpanel" aria-labelledby="gameTabWorld" data-game-panel="world">
           <section class="world-panel">
             <div class="location-header">
               <div>
@@ -148,7 +145,7 @@
           </section>
         </section>
 
-        <section id="characterTab" class="game-tab-panel" role="region" aria-label="Character" data-game-panel="character" hidden>
+        <section id="characterTab" class="game-tab-panel" role="tabpanel" aria-labelledby="gameTabCharacter" data-game-panel="character" hidden>
           <div class="tab-page">
             <h2 class="tab-page-title">CHARACTER</h2>
             <div class="character-tab-layout">
@@ -202,7 +199,7 @@
           </div>
         </section>
 
-        <section id="skillsTabPanel" class="game-tab-panel" role="region" aria-label="Skills" data-game-panel="skills" hidden>
+        <section id="skillsTabPanel" class="game-tab-panel" role="tabpanel" aria-labelledby="gameTabSkills" data-game-panel="skills" hidden>
           <section class="skill-window skills-tab-window">
             <header class="skill-window-header">
               <div>
@@ -217,7 +214,7 @@
           </section>
         </section>
 
-        <section id="questTab" class="game-tab-panel" role="region" aria-label="Quest" data-game-panel="quest" hidden>
+        <section id="questTab" class="game-tab-panel" role="tabpanel" aria-labelledby="gameTabQuest" data-game-panel="quest" hidden>
           <div class="tab-page narrow-tab-page">
             <h2 class="tab-page-title">ACTIVE QUEST</h2>
             <section class="quest-section tab-card">
@@ -239,7 +236,7 @@
           </div>
         </section>
 
-        <section id="stagesTab" class="game-tab-panel" role="region" aria-label="Stages" data-game-panel="stages" hidden>
+        <section id="stagesTab" class="game-tab-panel" role="tabpanel" aria-labelledby="gameTabStages" data-game-panel="stages" hidden>
           <div class="tab-page narrow-tab-page">
             <div class="section-heading tab-section-heading">
               <span>EXPEDITION</span>
@@ -271,7 +268,7 @@
           </div>
         </section>
 
-        <section id="upgradesTab" class="game-tab-panel" role="region" aria-label="Upgrades" data-game-panel="upgrades" hidden>
+        <section id="upgradesTab" class="game-tab-panel" role="tabpanel" aria-labelledby="gameTabUpgrades" data-game-panel="upgrades" hidden>
           <div class="tab-page narrow-tab-page">
             <section class="upgrade-shop" aria-label="Coin upgrades">
               <div class="section-heading upgrade-heading">
@@ -283,7 +280,7 @@
           </div>
         </section>
 
-        <section id="mapTab" class="game-tab-panel" role="region" aria-label="Map" data-game-panel="map" hidden>
+        <section id="mapTab" class="game-tab-panel" role="tabpanel" aria-labelledby="gameTabMap" data-game-panel="map" hidden>
           <div class="tab-page narrow-tab-page">
             <h2 class="tab-page-title">REGION MAP</h2>
             <div class="minimap map-tab-card">
@@ -293,14 +290,14 @@
           </div>
         </section>
 
-        <section id="inventoryTab" class="game-tab-panel" role="region" aria-label="Inventory" data-game-panel="inventory" hidden>
+        <section id="inventoryTab" class="game-tab-panel" role="tabpanel" aria-labelledby="gameTabInventory" data-game-panel="inventory" hidden>
           <div class="tab-page inventory-tab-page">
             <div class="section-heading tab-section-heading"><span>INVENTORY</span><small id="inventoryCount">4/12</small></div>
             <div id="inventory" class="inventory"></div>
           </div>
         </section>
 
-        <section id="equipmentTab" class="game-tab-panel" role="region" aria-label="Equipment" data-game-panel="equipment" hidden>
+        <section id="equipmentTab" class="game-tab-panel" role="tabpanel" aria-labelledby="gameTabEquipment" data-game-panel="equipment" hidden>
           <div class="tab-page equipment-tab-page">
             <div class="section-heading tab-section-heading"><span>EQUIPMENT</span><small id="weaponCount">1 WEAPON</small></div>
             <section class="equipped-weapon-card" aria-label="Currently equipped weapon">
@@ -314,7 +311,7 @@
           </div>
         </section>
 
-        <section id="logTab" class="game-tab-panel" role="region" aria-label="Adventure log" data-game-panel="log" hidden>
+        <section id="logTab" class="game-tab-panel" role="tabpanel" aria-labelledby="gameTabLog" data-game-panel="log" hidden>
           <div class="tab-page narrow-tab-page log-tab-page">
             <div class="section-heading tab-section-heading"><span>ADVENTURE LOG</span><small id="logCount">LIVE</small></div>
             <div id="log" class="log">
