@@ -1931,10 +1931,9 @@ function updateHomeScreen() {
 }
 
 function switchGameTab(tab, focusTab = false) {
-  const tabSelect = document.getElementById("gameSectionSelect");
-  const tabOption = tabSelect.querySelector(`[data-game-tab="${tab}"]`);
+  const tabButton = document.querySelector(`[data-game-tab="${tab}"]`);
   const tabPanel = document.querySelector(`[data-game-panel="${tab}"]`);
-  if (!tabOption || !tabPanel) return;
+  if (!tabButton || !tabPanel) return;
 
   if (activeGameTab === "world" && tab !== "world") {
     keys = {};
@@ -1943,11 +1942,26 @@ function switchGameTab(tab, focusTab = false) {
     document.querySelectorAll("#touchControls .pressed").forEach(button => button.classList.remove("pressed"));
   }
   activeGameTab = tab;
-  tabSelect.value = tab;
+  document.querySelectorAll("[data-game-tab]").forEach(button => {
+    const selected = button === tabButton;
+    button.setAttribute("aria-selected", String(selected));
+    button.tabIndex = selected ? 0 : -1;
+  });
   document.querySelectorAll("[data-game-panel]").forEach(panel => {
     panel.hidden = panel !== tabPanel;
   });
-  if (focusTab) tabSelect.focus();
+  if (focusTab) tabButton.focus();
+}
+
+function handleGameTabKeydown(event) {
+  if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+  const tabs = [...document.querySelectorAll("[data-game-tab]")];
+  const currentIndex = tabs.indexOf(event.currentTarget);
+  const nextIndex = event.key === "Home" ? 0 :
+    event.key === "End" ? tabs.length - 1 :
+      (currentIndex + (event.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length;
+  event.preventDefault();
+  switchGameTab(tabs[nextIndex].dataset.gameTab, true);
 }
 
 function openCharacterCreation() {
@@ -2305,8 +2319,9 @@ document.getElementById("dismissVictory").addEventListener("click", () => {
 });
 document.getElementById("skillTreeButton").addEventListener("click", openSkillTree);
 document.getElementById("closeSkillTree").addEventListener("click", closeSkillTree);
-document.getElementById("gameSectionSelect").addEventListener("change", event => {
-  switchGameTab(event.currentTarget.value);
+document.querySelectorAll("[data-game-tab]").forEach(button => {
+  button.addEventListener("click", () => switchGameTab(button.dataset.gameTab));
+  button.addEventListener("keydown", handleGameTabKeydown);
 });
 document.getElementById("soundButton").addEventListener("click", event => {
   soundEnabled = !soundEnabled;
