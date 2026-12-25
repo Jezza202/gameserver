@@ -39,11 +39,14 @@ function createInitialState() {
       pathfinder: false, predatorMark: false, trailblazer: false, fieldMedic: false, keenSenses: false,
       coinAffinity: false, luckyFind: false, merchantFavor: false, potionScavenger: false, bossBane: false
     },
+    weapons: [
+      { id: "starter-iron-sword", name: "Iron Sword", icon: "⚔", rarity: "common", damage: 2, stage: 1, perks: [] }
+    ],
+    equippedWeaponId: "starter-iron-sword",
     defending: false,
     battle: null,
     questDone: false,
     inventory: [
-      { name: "Iron Sword", icon: "⚔", rarity: "gold", count: 1 },
       { name: "Health Potion", icon: "♦", rarity: "rare", count: 3 },
       { name: "Moon Shard", icon: "◆", rarity: "rare", count: 2 },
       { name: "Old Key", icon: "⚿", rarity: "", count: 1 }
@@ -413,6 +416,25 @@ const lootPools = [
     { name: "Sovereign Shard", icon: "✦", rarity: "rare", weight: 3, coinValue: 21 },
     { name: "Astral Crown", icon: "♛", rarity: "epic", weight: 1, coinValue: 27 }
   ]
+];
+
+const weaponLootPool = [
+  { name: "Wayfarer's Edge", icon: "⚔", weight: 5 },
+  { name: "Moonlit Saber", icon: "⚔", weight: 4 },
+  { name: "Briarfang", icon: "♧", weight: 3 },
+  { name: "Embercleaver", icon: "🔥", weight: 3 },
+  { name: "Frostbite", icon: "❄", weight: 3 },
+  { name: "Stormcaller", icon: "ϟ", weight: 2 },
+  { name: "Eclipse Brand", icon: "✦", weight: 2 },
+  { name: "Astral Reaver", icon: "☄", weight: 1 }
+];
+
+const weaponPerks = [
+  { id: "sharpened", name: "Sharpened", detail: "+2 basic attack damage.", attackBonus: 2 },
+  { id: "keen", name: "Keen", detail: "+5% critical chance.", criticalChance: .05 },
+  { id: "moonbound", name: "Moonbound", detail: "+3 Moonlight damage.", moonlightBonus: 3 },
+  { id: "bloodbound", name: "Bloodbound", detail: "Restore 3 health after victories.", healOnVictory: 3 },
+  { id: "fortunate", name: "Fortunate", detail: "Earn 10% more coins.", coinBonus: .1 }
 ];
 
 const bossLoot = [
@@ -1276,7 +1298,8 @@ function performAction(action) {
     state.mana -= 6;
     const baseDamage = 12 + state.level * 3 + Math.floor(Math.random() * 5) +
       (state.skills.moonfire ? 5 : 0) + (state.skills.starfire ? 4 : 0) +
-      (state.skills.lunarMastery ? 8 : 0) + state.upgrades.moonlightDamage * 5;
+      (state.skills.lunarMastery ? 8 : 0) + state.upgrades.moonlightDamage * 5 +
+      getWeaponPerkValue("moonlightBonus");
     const { damage, critical } = calculateOutgoingDamage(baseDamage);
     state.battle.health -= damage;
     addLog(`Moonlight${critical ? " critical strike" : ""} struck for ${damage} damage.`);
@@ -1286,7 +1309,8 @@ function performAction(action) {
       (state.skills.bladeTraining ? 2 : 0) + (state.skills.deepCut ? 4 : 0) +
       (state.skills.executioner ? 4 : 0) + (state.skills.sunderingStrike ? 6 : 0) +
       (state.skills.warCry ? 8 : 0) + (state.skills.predatorMark ? 5 : 0) +
-      state.upgrades.attackDamage * 3;
+      state.upgrades.attackDamage * 3 + (getEquippedWeapon()?.damage ?? 0) +
+      getWeaponPerkValue("attackBonus");
     const { damage, critical } = calculateOutgoingDamage(baseDamage);
     state.battle.health -= damage;
     addLog(`You${critical ? " critically" : ""} struck for ${damage} damage.`);
@@ -1304,7 +1328,9 @@ function performAction(action) {
 function calculateOutgoingDamage(baseDamage) {
   const bossMultiplier = state.battle.isBoss && state.skills.bossBane ? 1.2 : 1;
   const damage = Math.floor(baseDamage * bossMultiplier);
-  const critical = Math.random() < state.upgrades.criticalChance * .04;
+  const criticalChance = Math.min(.75, state.upgrades.criticalChance * .04 +
+    getWeaponPerkValue("criticalChance"));
+  const critical = Math.random() < criticalChance;
   return { damage: critical ? damage * 2 : damage, critical };
 }
 
@@ -1373,7 +1399,21 @@ function toggleAutoStage() {
   updateUI();
 }
 
+function getEquippedWeapon() {
+  return state.weapons.find(weapon => weapon.id === state.equippedWeaponId) ?? null;
+}
+
+function getWeaponPerkValue(perkKey) {
+  return (getEquippedWeapon()?.perks ?? []).reduce((total, perk) => total + (perk[perkKey] ?? 0), 0);
+}
+
 function addItemToInventory(item, source) {
+  if (item.type === "weapon") {
+    state.weapons.push(item);
+    addLog(`${source}: ${item.name} (${item.rarity}) added to your weapon collection.`);
+    return true;
+  }
+
   const count = item.count ?? 1;
   const stack = state.inventory.find(entry => entry.name === item.name);
   if (stack) {
@@ -1396,6 +1436,7 @@ function rollLoot(stage) {
   const dropChance = Math.min(.95, .5 + state.upgrades.lootLuck * .05 +
     (state.skills.luckyFind ? .15 : 0));
   if (Math.random() >= dropChance) return null;
+  if (Math.random() < .2) return rollWeaponLoot(stage);
   const pool = lootPools[Math.max(0, Math.min(lootPools.length - 1, stage - 1))];
   const totalWeight = pool.reduce((total, item) => total + item.weight, 0);
   let roll = Math.random() * totalWeight;
@@ -1406,12 +1447,49 @@ function rollLoot(stage) {
   return pool[pool.length - 1];
 }
 
+function rollWeaponLoot(stage) {
+  const totalWeight = weaponLootPool.reduce((total, weapon) => total + weapon.weight, 0);
+  let roll = Math.random() * totalWeight;
+  let baseWeapon = weaponLootPool[weaponLootPool.length - 1];
+  for (const weapon of weaponLootPool) {
+    roll -= weapon.weight;
+    if (roll < 0) {
+      baseWeapon = weapon;
+      break;
+    }
+  }
+
+  const rarity = stage >= 12 ? "epic" : stage >= 5 ? "rare" : "common";
+  const rarityBonus = rarity === "epic" ? 2 : rarity === "rare" ? 1 : 0;
+  const availablePerks = [...weaponPerks];
+  const perks = [];
+  const perkCount = rarity === "epic" ? 2 : 1;
+  for (let i = 0; i < perkCount; i++) {
+    const index = Math.floor(Math.random() * availablePerks.length);
+    perks.push(availablePerks.splice(index, 1)[0]);
+  }
+  return {
+    type: "weapon",
+    id: `weapon-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    name: baseWeapon.name,
+    icon: baseWeapon.icon,
+    rarity,
+    damage: 2 + Math.floor((stage - 1) / 3) + rarityBonus,
+    stage,
+    perks
+  };
+}
+
 function awardLoot(stage, isBoss) {
   const item = isBoss ? bossLoot[stage - 1] : rollLoot(stage);
-  if (!item) return;
-  const source = isBoss ? "Boss reward" : "Loot";
-  if (addItemToInventory(item, source)) {
-    showToast(`${source}: ${item.name}`);
+  if (item) {
+    const source = isBoss ? "Boss reward" : "Loot";
+    if (addItemToInventory(item, source)) showToast(`${source}: ${item.name}`);
+  }
+  if (isBoss) {
+    const weapon = rollWeaponLoot(stage);
+    addItemToInventory(weapon, "Boss weapon reward");
+    showToast(`Boss weapon: ${weapon.name}`);
   }
 }
 
@@ -1437,7 +1515,7 @@ function endBattle(won, message) {
 
     state.kills++;
     const victoryHealing = (state.skills.secondWind ? 5 : 0) +
-      (state.skills.rejuvenation ? 10 : 0);
+      (state.skills.rejuvenation ? 10 : 0) + getWeaponPerkValue("healOnVictory");
     if (victoryHealing) {
       const restored = Math.min(victoryHealing, state.maxHealth - state.health);
       if (restored > 0) {
@@ -1450,7 +1528,7 @@ function endBattle(won, message) {
       (state.skills.trailblazer ? .15 : 0)));
     const baseCoins = isBoss ? 75 : 4 + Math.floor(Math.random() * 5) + (enemyStage - 1) * 2;
     const coins = Math.floor(baseCoins * (1 + state.upgrades.coinBoost * .1 +
-      (state.skills.coinAffinity ? .15 : 0)));
+      (state.skills.coinAffinity ? .15 : 0) + getWeaponPerkValue("coinBonus")));
     state.xp += xp;
     state.coins += coins;
     addLog(`${enemyName} defeated. +${xp} XP, +${coins} coins.`);
@@ -1601,12 +1679,15 @@ function updateUI() {
     `+${questReward.xp} XP · +${questReward.coins} coins · +${questReward.gems} Moon Gem · ${questReward.item.name}`;
   document.getElementById("questRewardStatus").textContent = state.questDone ? "CLAIMED" : "READY";
   document.getElementById("inventoryCount").textContent = `${state.inventory.length}/12`;
+  document.getElementById("weaponCount").textContent =
+    `${state.weapons.length} ${state.weapons.length === 1 ? "WEAPON" : "WEAPONS"}`;
   updateCombatButtons();
   if (state.questDone) {
     document.getElementById("questTitle").textContent = "Whispers Silenced";
     document.getElementById("questText").textContent = "The grove is safe—for now. Your reward has been claimed.";
   }
   renderInventory();
+  renderEquipment();
   renderSkillTree();
   drawMap();
   scheduleAutosave();
@@ -1720,6 +1801,84 @@ function renderInventory() {
   }
 }
 
+function renderWeaponDetails(weapon, equipped) {
+  const details = document.createElement("article");
+  details.className = `weapon-card${equipped ? " is-equipped" : ""}`;
+  details.dataset.rarity = weapon.rarity;
+
+  const icon = document.createElement("span");
+  icon.className = "weapon-icon";
+  icon.textContent = weapon.icon;
+
+  const description = document.createElement("div");
+  description.className = "weapon-description";
+  const name = document.createElement("strong");
+  name.textContent = weapon.name;
+  const stats = document.createElement("small");
+  stats.textContent = `${weapon.rarity.toUpperCase()} · +${weapon.damage} ATTACK DAMAGE · STAGE ${weapon.stage}`;
+  description.append(name, stats);
+
+  const perks = document.createElement("ul");
+  perks.className = "weapon-perks";
+  for (const perk of weapon.perks) {
+    const item = document.createElement("li");
+    item.textContent = `${perk.name}: ${perk.detail}`;
+    perks.appendChild(item);
+  }
+  if (!weapon.perks.length) {
+    const item = document.createElement("li");
+    item.textContent = "No additional perks";
+    perks.appendChild(item);
+  }
+
+  details.append(icon, description, perks);
+  if (!equipped) {
+    const button = document.createElement("button");
+    button.className = "equip-weapon-button";
+    button.type = "button";
+    button.dataset.equipWeapon = weapon.id;
+    button.textContent = "EQUIP";
+    details.appendChild(button);
+  } else {
+    const status = document.createElement("span");
+    status.className = "equipped-status";
+    status.textContent = "EQUIPPED";
+    details.appendChild(status);
+  }
+  return details;
+}
+
+function renderEquipment() {
+  const equipped = getEquippedWeapon();
+  const equippedContainer = document.getElementById("equippedWeapon");
+  const collection = document.getElementById("weaponInventory");
+  equippedContainer.replaceChildren();
+  collection.replaceChildren();
+
+  if (equipped) equippedContainer.appendChild(renderWeaponDetails(equipped, true));
+  for (const weapon of state.weapons) {
+    if (weapon.id !== state.equippedWeaponId) {
+      collection.appendChild(renderWeaponDetails(weapon, false));
+    }
+  }
+  if (!collection.childElementCount) {
+    const empty = document.createElement("p");
+    empty.className = "empty-weapon-message";
+    empty.textContent = "No other weapons yet. Keep exploring to find more.";
+    collection.appendChild(empty);
+  }
+}
+
+function equipWeapon(weaponId) {
+  if (!state.weapons.some(weapon => weapon.id === weaponId) ||
+      state.equippedWeaponId === weaponId) return;
+  const weapon = state.weapons.find(item => item.id === weaponId);
+  state.equippedWeaponId = weaponId;
+  addLog(`${weapon.name} equipped.`);
+  showToast(`${weapon.name} equipped`);
+  updateUI();
+}
+
 function drawMap() {
   const colors = getStageDefinition().colors;
   mapCtx.clearRect(0,0,mapCanvas.width,mapCanvas.height);
@@ -1772,9 +1931,10 @@ function updateHomeScreen() {
 }
 
 function switchGameTab(tab, focusTab = false) {
-  const tabButton = document.querySelector(`[data-game-tab="${tab}"]`);
+  const tabSelect = document.getElementById("gameSectionSelect");
+  const tabOption = tabSelect.querySelector(`[data-game-tab="${tab}"]`);
   const tabPanel = document.querySelector(`[data-game-panel="${tab}"]`);
-  if (!tabButton || !tabPanel) return;
+  if (!tabOption || !tabPanel) return;
 
   if (activeGameTab === "world" && tab !== "world") {
     keys = {};
@@ -1783,26 +1943,11 @@ function switchGameTab(tab, focusTab = false) {
     document.querySelectorAll("#touchControls .pressed").forEach(button => button.classList.remove("pressed"));
   }
   activeGameTab = tab;
-  document.querySelectorAll("[data-game-tab]").forEach(button => {
-    const selected = button === tabButton;
-    button.setAttribute("aria-selected", String(selected));
-    button.tabIndex = selected ? 0 : -1;
-  });
+  tabSelect.value = tab;
   document.querySelectorAll("[data-game-panel]").forEach(panel => {
     panel.hidden = panel !== tabPanel;
   });
-  if (focusTab) tabButton.focus();
-}
-
-function handleGameTabKeydown(event) {
-  if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
-  const tabs = [...document.querySelectorAll("[data-game-tab]")];
-  const currentIndex = tabs.indexOf(event.currentTarget);
-  const nextIndex = event.key === "Home" ? 0 :
-    event.key === "End" ? tabs.length - 1 :
-      (currentIndex + (event.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length;
-  event.preventDefault();
-  switchGameTab(tabs[nextIndex].dataset.gameTab, true);
+  if (focusTab) tabSelect.focus();
 }
 
 function openCharacterCreation() {
@@ -1948,6 +2093,26 @@ function saveGame() {
   persistGame(false);
 }
 
+function normalizeSavedWeapon(weapon) {
+  if (!weapon || typeof weapon !== "object" || typeof weapon.id !== "string" ||
+      typeof weapon.name !== "string") return null;
+  const rarity = ["common", "rare", "epic"].includes(weapon.rarity) ? weapon.rarity : "common";
+  const perks = Array.isArray(weapon.perks) ? weapon.perks.flatMap(savedPerk => {
+    const perk = weaponPerks.find(item => item.id === savedPerk?.id);
+    return perk ? [{ ...perk }] : [];
+  }) : [];
+  return {
+    type: "weapon",
+    id: weapon.id.slice(0, 100),
+    name: weapon.name.slice(0, 60),
+    icon: typeof weapon.icon === "string" ? weapon.icon.slice(0, 8) : "⚔",
+    rarity,
+    damage: Number.isFinite(weapon.damage) ? Math.max(0, Math.min(100, weapon.damage)) : 0,
+    stage: Number.isInteger(weapon.stage) ? Math.max(1, Math.min(campaignStages.length, weapon.stage)) : 1,
+    perks
+  };
+}
+
 function loadGame() {
   let saved;
   try {
@@ -1982,6 +2147,22 @@ function loadGame() {
       Math.max(0, Math.min(upgradeLimits[type], rank)) : 0;
   }
   state.skills = { ...createInitialState().skills, ...(saved.skills || {}) };
+  if (Array.isArray(saved.weapons)) {
+    const seenWeaponIds = new Set();
+    state.weapons = saved.weapons.map(normalizeSavedWeapon).filter(weapon => {
+      if (!weapon || seenWeaponIds.has(weapon.id)) return false;
+      seenWeaponIds.add(weapon.id);
+      return true;
+    });
+  } else {
+    state.weapons = createInitialState().weapons;
+    if (Array.isArray(state.inventory)) {
+      state.inventory = state.inventory.filter(item => item.name !== "Iron Sword");
+    }
+  }
+  if (!state.weapons.length) state.weapons = createInitialState().weapons;
+  state.equippedWeaponId = state.weapons.some(weapon => weapon.id === saved.equippedWeaponId) ?
+    saved.equippedWeaponId : state.weapons[0].id;
   state.autoStage = saved.autoStage ?? true;
   const isLegacyCampaign = (saved.campaignVersion ?? 1) < 2;
   const passedOldFinale = isLegacyCampaign &&
@@ -2091,6 +2272,10 @@ document.getElementById("upgradeList").addEventListener("click", event => {
   const button = event.target instanceof Element ? event.target.closest("[data-upgrade]") : null;
   if (button) purchaseUpgrade(button.dataset.upgrade);
 });
+document.getElementById("weaponInventory").addEventListener("click", event => {
+  const button = event.target instanceof Element ? event.target.closest("[data-equip-weapon]") : null;
+  if (button) equipWeapon(button.dataset.equipWeapon);
+});
 document.getElementById("newAdventureButton").addEventListener("click", openCharacterCreation);
 document.getElementById("continueButton").addEventListener("click", continueGame);
 document.getElementById("backToHomeButton").addEventListener("click", () => {
@@ -2120,9 +2305,8 @@ document.getElementById("dismissVictory").addEventListener("click", () => {
 });
 document.getElementById("skillTreeButton").addEventListener("click", openSkillTree);
 document.getElementById("closeSkillTree").addEventListener("click", closeSkillTree);
-document.querySelectorAll("[data-game-tab]").forEach(button => {
-  button.addEventListener("click", () => switchGameTab(button.dataset.gameTab));
-  button.addEventListener("keydown", handleGameTabKeydown);
+document.getElementById("gameSectionSelect").addEventListener("change", event => {
+  switchGameTab(event.currentTarget.value);
 });
 document.getElementById("soundButton").addEventListener("click", event => {
   soundEnabled = !soundEnabled;
